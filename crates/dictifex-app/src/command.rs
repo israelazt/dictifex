@@ -1,16 +1,38 @@
 //! What the user asks for on the command line, and what the program prints.
 //! Reading the arguments is a decision, so it is here and tested, not in `main`.
 
+use std::path::PathBuf;
+
+use dictifex_domain::choices::{NoiseChoice, VolumeChoice};
 use dictifex_domain::ports::Clock;
 
 use crate::status::StatusService;
 
 /// What the command line asks for.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
-    Status { json: bool },
+    Status {
+        json: bool,
+    },
     Help,
     Version,
+    /// No arguments: the window.
+    Window,
+    Devices,
+    Record {
+        file: PathBuf,
+        seconds: u32,
+        mic: Option<String>,
+    },
+    Measure {
+        file: PathBuf,
+    },
+    Process {
+        input: PathBuf,
+        output: PathBuf,
+        noise: NoiseChoice,
+        volume: VolumeChoice,
+    },
 }
 
 /// What the program should write, and whether it went well.
@@ -24,6 +46,14 @@ pub const HELP: &str =
     "Dictifex: Graba tu voz, limpia el ruido y deja el volumen listo para publicar
 
 Uso:
+  dictifex                   Abre la ventana
+  dictifex devices           Lista los micrófonos
+  dictifex record <archivo.wav> [--seconds N] [--mic <texto>]
+                             Graba N segundos (10 por defecto)
+  dictifex measure <archivo.wav>
+                             Sonoridad, pico verdadero y primer silencio
+  dictifex process <entrada.wav> <salida.wav> [--noise no|suave|medio|fuerte] [--target voz|video|emision]
+                             Limpia el ruido y deja el volumen en el objetivo
   dictifex status [--json]   Comprueba que la app funciona
   dictifex --version         Escribe la versión
   dictifex help              Esta ayuda
@@ -34,7 +64,15 @@ impl Command {
     pub fn parse<S: AsRef<str>>(args: &[S]) -> Result<Self, String> {
         let mut args = args.iter().map(AsRef::as_ref);
         match args.next() {
-            None | Some("help" | "--help" | "-h") => Ok(Self::Help),
+            None => Ok(Self::Window),
+            Some("help" | "--help" | "-h") => Ok(Self::Help),
+            Some("devices") => match args.next() {
+                None => Ok(Self::Devices),
+                Some(other) => Err(format!("opción desconocida: {other}")),
+            },
+            Some("record") => parse_record(args),
+            Some("measure") => parse_measure(args),
+            Some("process") => parse_process(args),
             Some("--version") => match args.next() {
                 None => Ok(Self::Version),
                 Some(other) => Err(format!("opción desconocida: {other}")),
@@ -60,6 +98,18 @@ impl Command {
                 text: HELP.to_string(),
                 ok: true,
             },
+            Self::Window => Output {
+                text: "La ventana todavía no existe. Escribe `dictifex help` para ver las órdenes."
+                    .to_string(),
+                ok: true,
+            },
+            Self::Devices | Self::Record { .. } | Self::Measure { .. } | Self::Process { .. } => {
+                Output {
+                    text: "Esta orden necesita los adaptadores de audio, que no están conectados aquí."
+                        .to_string(),
+                    ok: false,
+                }
+            }
             Self::Version => Output {
                 text: concat!("dictifex ", env!("CARGO_PKG_VERSION")).to_string(),
                 ok: true,
@@ -79,15 +129,106 @@ impl Command {
     }
 }
 
+/// The value after an option, or why it is missing.
+fn value_of<'a>(args: &mut impl Iterator<Item = &'a str>, option: &str) -> Result<&'a str, String> {
+    args.next()
+        .ok_or_else(|| format!("falta el valor de {option}"))
+}
+
+fn file_of<'a>(args: &mut impl Iterator<Item = &'a str>, what: &str) -> Result<PathBuf, String> {
+    args.next()
+        .filter(|a| !a.starts_with("--"))
+        .map(PathBuf::from)
+        .ok_or_else(|| format!("falta {what}"))
+}
+
+fn parse_record<'a>(mut args: impl Iterator<Item = &'a str>) -> Result<Command, String> {
+    let file = file_of(&mut args, "el archivo de salida")?;
+    let (mut seconds, mut mic) = (10, None);
+    while let Some(arg) = args.next() {
+        match arg {
+            "--seconds" => {
+                let text = value_of(&mut args, arg)?;
+                seconds = text.parse::<u32>().ok().filter(|s| *s > 0).ok_or_else(|| {
+                    format!("--seconds necesita un número entero mayor que 0, no «{text}»")
+                })?;
+            }
+            "--mic" => mic = Some(value_of(&mut args, arg)?.to_string()),
+            other => return Err(format!("opción desconocida: {other}")),
+        }
+    }
+    Ok(Command::Record { file, seconds, mic })
+}
+
+fn parse_measure<'a>(mut args: impl Iterator<Item = &'a str>) -> Result<Command, String> {
+    let file = file_of(&mut args, "el archivo")?;
+    match args.next() {
+        None => Ok(Command::Measure { file }),
+        Some(other) => Err(format!("opción desconocida: {other}")),
+    }
+}
+
+fn parse_process<'a>(mut args: impl Iterator<Item = &'a str>) -> Result<Command, String> {
+    let input = file_of(&mut args, "el archivo de entrada")?;
+    let output = file_of(&mut args, "el archivo de salida")?;
+    let (mut noise, mut volume) = (NoiseChoice::Medio, VolumeChoice::VozEnOff);
+    while let Some(arg) = args.next() {
+        match arg {
+            "--noise" => {
+                noise = match value_of(&mut args, arg)? {
+                    "no" => NoiseChoice::No,
+                    "suave" => NoiseChoice::Suave,
+                    "medio" => NoiseChoice::Medio,
+                    "fuerte" => NoiseChoice::Fuerte,
+                    other => {
+                        return Err(format!(
+                            "--noise no entiende «{other}» (no, suave, medio o fuerte)"
+                        ))
+                    }
+                }
+            }
+            "--target" => {
+                volume = match value_of(&mut args, arg)? {
+                    "voz" => VolumeChoice::VozEnOff,
+                    "video" => VolumeChoice::Video,
+                    "emision" => VolumeChoice::Emision,
+                    other => {
+                        return Err(format!(
+                            "--target no entiende «{other}» (voz, video o emision)"
+                        ))
+                    }
+                }
+            }
+            other => return Err(format!("opción desconocida: {other}")),
+        }
+    }
+    Ok(Command::Process {
+        input,
+        output,
+        noise,
+        volume,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::testing::FakeClock;
 
     #[test]
-    fn help_is_the_default_and_status_takes_its_options() {
+    fn no_arguments_open_the_window_and_help_is_explicit() {
         let none: [&str; 0] = [];
-        assert_eq!(Command::parse(&none).unwrap(), Command::Help);
+        assert_eq!(Command::parse(&none).unwrap(), Command::Window);
+        assert_eq!(Command::parse(&["help"]).unwrap(), Command::Help);
+        assert_eq!(Command::parse(&["--help"]).unwrap(), Command::Help);
+        assert!(Command::Window
+            .run(&StatusService::new(FakeClock::ticking(1)))
+            .text
+            .contains("ventana"));
+    }
+
+    #[test]
+    fn status_takes_its_options() {
         assert_eq!(
             Command::parse(&["status", "--json"]).unwrap(),
             Command::Status { json: true }
@@ -119,5 +260,80 @@ mod tests {
         let service = StatusService::new(FakeClock::ticking(2));
         let out = Command::Status { json: false }.run(&service);
         assert!(out.ok && out.text.contains("2 ms"), "{}", out.text);
+    }
+
+    #[test]
+    fn devices_record_and_measure_are_read_with_their_options() {
+        assert_eq!(Command::parse(&["devices"]).unwrap(), Command::Devices);
+        assert_eq!(
+            Command::parse(&["record", "a.wav"]).unwrap(),
+            Command::Record {
+                file: "a.wav".into(),
+                seconds: 10,
+                mic: None
+            }
+        );
+        assert_eq!(
+            Command::parse(&["record", "a.wav", "--seconds", "60", "--mic", "NT-USB"]).unwrap(),
+            Command::Record {
+                file: "a.wav".into(),
+                seconds: 60,
+                mic: Some("NT-USB".into())
+            }
+        );
+        assert_eq!(
+            Command::parse(&["measure", "a.wav"]).unwrap(),
+            Command::Measure {
+                file: "a.wav".into()
+            }
+        );
+    }
+
+    #[test]
+    fn process_defaults_to_medio_and_voz_and_reads_both_options() {
+        assert_eq!(
+            Command::parse(&["process", "in.wav", "out.wav"]).unwrap(),
+            Command::Process {
+                input: "in.wav".into(),
+                output: "out.wav".into(),
+                noise: NoiseChoice::Medio,
+                volume: VolumeChoice::VozEnOff
+            }
+        );
+        assert_eq!(
+            Command::parse(&[
+                "process", "in.wav", "out.wav", "--noise", "fuerte", "--target", "emision"
+            ])
+            .unwrap(),
+            Command::Process {
+                input: "in.wav".into(),
+                output: "out.wav".into(),
+                noise: NoiseChoice::Fuerte,
+                volume: VolumeChoice::Emision
+            }
+        );
+    }
+
+    #[test]
+    fn mistakes_in_the_audio_commands_say_what_is_wrong() {
+        let error = |args: &[&str]| Command::parse(args).unwrap_err();
+        assert!(error(&["record"]).contains("falta el archivo"));
+        assert!(error(&["record", "a.wav", "--seconds"]).contains("falta el valor"));
+        assert!(error(&["record", "a.wav", "--seconds", "cero"]).contains("cero"));
+        assert!(error(&["record", "a.wav", "--seconds", "0"]).contains("mayor que 0"));
+        assert!(error(&["record", "a.wav", "--loud"]).contains("--loud"));
+        assert!(error(&["measure"]).contains("falta el archivo"));
+        assert!(error(&["measure", "a.wav", "b.wav"]).contains("b.wav"));
+        assert!(error(&["process", "in.wav"]).contains("salida"));
+        assert!(error(&["process", "in.wav", "out.wav", "--noise", "mucho"]).contains("mucho"));
+        assert!(error(&["process", "in.wav", "out.wav", "--target", "cine"]).contains("cine"));
+        assert!(error(&["devices", "--all"]).contains("--all"));
+    }
+
+    #[test]
+    fn the_audio_commands_need_their_adapters() {
+        let service = StatusService::new(FakeClock::ticking(1));
+        let out = Command::Devices.run(&service);
+        assert!(!out.ok && out.text.contains("adaptadores"));
     }
 }

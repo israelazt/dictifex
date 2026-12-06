@@ -10,6 +10,8 @@ struct State {
     opened: Vec<String>,
     closes: usize,
     fail_next: Option<String>,
+    /// Delivered to the sink as soon as the microphone opens.
+    on_open: Vec<CaptureEvent>,
 }
 
 /// Records every `open` and `close`; `push` plays the part of the capture thread.
@@ -20,6 +22,11 @@ impl FakeCapture {
     /// The next `open` fails with `message`.
     pub fn fail_next(&self, message: &str) {
         self.0.lock().unwrap().fail_next = Some(message.to_string());
+    }
+
+    /// What the microphone delivers the moment it is opened (a recording in a test).
+    pub fn deliver_on_open(&self, events: Vec<CaptureEvent>) {
+        self.0.lock().unwrap().on_open = events;
     }
 
     /// Sends an event to the sink of the open capture (nothing if none is open).
@@ -50,6 +57,10 @@ impl Capture for FakeCapture {
             return Err(message);
         }
         state.opened.push(mic_id.to_string());
+        let mut sink = sink;
+        for event in std::mem::take(&mut state.on_open) {
+            sink(event);
+        }
         state.sink = Some(sink);
         Ok(CaptureInfo {
             device_rate: 48_000,

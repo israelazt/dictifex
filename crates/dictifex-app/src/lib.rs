@@ -6,6 +6,7 @@
 
 pub mod capture_service;
 pub mod command;
+pub mod console;
 pub mod core;
 pub mod export_service;
 pub mod playback_service;

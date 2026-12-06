@@ -44,7 +44,7 @@ pub type ChainFn = Arc<
         + Sync,
 >;
 
-fn noise_level(choice: NoiseChoice) -> Option<NoiseLevel> {
+pub(crate) fn noise_level(choice: NoiseChoice) -> Option<NoiseLevel> {
     match choice {
         NoiseChoice::No => None,
         NoiseChoice::Suave => Some(NoiseLevel::Suave),
@@ -53,7 +53,7 @@ fn noise_level(choice: NoiseChoice) -> Option<NoiseLevel> {
     }
 }
 
-fn target(choice: VolumeChoice) -> Target {
+pub(crate) fn target(choice: VolumeChoice) -> Target {
     match choice {
         VolumeChoice::VozEnOff => Target::VozEnOff,
         VolumeChoice::Video => Target::Video,
