@@ -10,6 +10,7 @@ pub mod example;
 pub mod local_date;
 pub mod log;
 pub mod meter;
+pub mod modes;
 pub mod peaks;
 pub mod ports;
 pub mod project;

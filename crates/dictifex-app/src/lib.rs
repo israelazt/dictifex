@@ -7,6 +7,10 @@
 pub mod command;
 pub mod status;
 #[cfg(test)]
+#[allow(
+    dead_code,
+    reason = "the fakes get their users in the services of block 3"
+)]
 mod testing;
 
 pub use command::{Command, Output};

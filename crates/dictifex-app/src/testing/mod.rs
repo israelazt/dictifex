@@ -6,6 +6,25 @@ use std::time::Duration;
 
 use dictifex_domain::ports::Clock;
 
+mod capture;
+mod local_time;
+mod microphones;
+mod player;
+mod save_dialog;
+mod store;
+mod take_files;
+
+#[allow(unused_imports, reason = "the services of block 3 use them")]
+pub use {
+    capture::FakeCapture,
+    local_time::FakeLocalTime,
+    microphones::FakeMicrophones,
+    player::{FakePlayer, PlayerCall},
+    save_dialog::FakeSaveDialog,
+    store::FakeStore,
+    take_files::FakeTakeFiles,
+};
+
 /// A clock that moves `step_ms` every time it is read, and jumps when waited on.
 pub struct FakeClock {
     step_ms: u64,
