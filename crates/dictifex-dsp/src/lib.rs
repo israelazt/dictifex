@@ -3,7 +3,9 @@
 #![forbid(unsafe_code)]
 
 pub mod biquad;
+pub mod compressor;
 pub mod level;
+pub mod limiter;
 pub mod loudness;
 pub mod noise_level;
 pub mod silence;
