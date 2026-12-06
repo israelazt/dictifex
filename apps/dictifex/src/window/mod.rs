@@ -160,7 +160,12 @@ impl App {
             return;
         };
         match renderer.draw(&self.frame.list) {
-            Ok(()) => self.frames += 1,
+            Ok(()) => {
+                self.frames += 1;
+                if self.frames == 1 {
+                    log_info!("first frame painted at {}x{}", size.width, size.height);
+                }
+            }
             Err(error) => {
                 if error != "recreate" {
                     log_warn!("a frame failed: {error}");
@@ -169,7 +174,6 @@ impl App {
                 shown.window.request_redraw();
             }
         }
-        shown.window.set_visible(true);
     }
 
     fn click(&mut self, event_loop: &ActiveEventLoop, x: i32, y: i32) {
@@ -249,7 +253,7 @@ impl ApplicationHandler for App {
             .with_min_inner_size(LogicalSize::new(960.0, 600.0))
             .with_decorations(false)
             .with_undecorated_shadow(true)
-            .with_visible(false);
+            .with_visible(true);
         match event_loop.create_window(attributes) {
             Ok(window) => {
                 window.request_redraw();
