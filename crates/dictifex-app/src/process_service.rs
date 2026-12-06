@@ -8,11 +8,12 @@ use std::sync::Arc;
 
 use dictifex_domain::audio::{Audio, SampleRange};
 use dictifex_domain::choices::{CharacterChoice, EchoChoice, NoiseChoice, VolumeChoice};
-use dictifex_domain::events::{AppEvent, CleanResult};
+use dictifex_domain::events::{AppEvent, CleanResult, NoiseDistance};
 use dictifex_domain::peaks::Peaks;
 use dictifex_domain::{log_error, log_warn};
 use dictifex_dsp::chain::{self, ChainOutput, ChainSettings};
 use dictifex_dsp::dereverb::EchoLevel;
+use dictifex_dsp::level::rms_db;
 use dictifex_dsp::noise_level::NoiseLevel;
 use dictifex_dsp::silence::first_silence;
 use dictifex_dsp::target::{ab_gains, Target};
@@ -236,6 +237,7 @@ impl ProcessService {
         let (sender, result) = channel();
         let run = Arc::clone(&self.run);
         let (thread_cancel, thread_progress) = (Arc::clone(&cancel), Arc::clone(&progress));
+        let noise_range = self.noise_range;
         std::thread::spawn(move || {
             let mut report = |p: f32| thread_progress.store(p.to_bits(), Ordering::Relaxed);
             let output = run(
@@ -247,7 +249,10 @@ impl ProcessService {
                 &thread_cancel,
             );
             // The receiver is gone when a newer calculation replaced this one.
-            let _ = sender.send(output.map(clean_result));
+            let _ = sender.send(output.map(|output| {
+                let distance = noise_range.and_then(|r| noise_distance(&audio.samples, &output, r));
+                clean_result(output, distance)
+            }));
         });
         self.job = Some(Job {
             cancel,
@@ -259,7 +264,25 @@ impl ProcessService {
     }
 }
 
-fn clean_result(output: ChainOutput) -> CleanResult {
+/// How far under the voice the noise sample is, before and after the chain; `None` when either
+/// cannot be measured.
+fn noise_distance(
+    original: &[f32],
+    output: &ChainOutput,
+    range: SampleRange,
+) -> Option<NoiseDistance> {
+    fn span(samples: &[f32], range: SampleRange) -> Option<&[f32]> {
+        samples.get(range.start..range.end.min(samples.len()))
+    }
+    let before_db = output.before.integrated_lufs - rms_db(span(original, range)?);
+    let after_db = output.after.integrated_lufs - rms_db(span(&output.samples, range)?);
+    (before_db.is_finite() && after_db.is_finite()).then_some(NoiseDistance {
+        before_db,
+        after_db,
+    })
+}
+
+fn clean_result(output: ChainOutput, noise_distance: Option<NoiseDistance>) -> CleanResult {
     let gains = ab_gains(&output.before, output.after.integrated_lufs);
     CleanResult {
         peaks: Arc::new(Peaks::build(&output.samples)),
@@ -270,6 +293,7 @@ fn clean_result(output: ChainOutput) -> CleanResult {
         gain_capped: output.gain_capped,
         original_gain_db: gains.original_db,
         clean_gain_db: gains.clean_db,
+        noise_distance,
     }
 }
 

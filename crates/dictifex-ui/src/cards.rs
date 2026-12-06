@@ -109,6 +109,16 @@ fn noise_explanation(p: &Painter<'_>, model: &Model) -> (String, Rgb) {
     if model.noise == NoiseChoice::No {
         return (edit::NOISE_OFF_EXPLAINED.to_string(), pal.texto_sec);
     }
+    // What was done, in numbers, once there is a result (and not while it is recalculated).
+    let distance = model
+        .open
+        .as_ref()
+        .and_then(|open| open.noise_distance)
+        .filter(|_| model.processing.is_none());
+    if let Some(distance) = distance {
+        let text = edit::noise_distance(distance.after_db, distance.before_db);
+        return (text, pal.texto_sec);
+    }
     let rate = model.open.as_ref().map_or(48_000, |open| open.rate);
     let interval = model.noise_range.map_or_else(String::new, |range| {
         timecode::interval(range.start as u64, range.end as u64, rate)

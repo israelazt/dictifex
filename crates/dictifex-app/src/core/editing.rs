@@ -53,6 +53,7 @@ impl Core {
             rate: open.audio.rate,
             peaks: Arc::new(open.peaks),
             clean_peaks: None,
+            noise_distance: None,
         });
         self.model.mode = Mode::Editar;
         self.model.listen = Listen::Limpio;
@@ -191,6 +192,7 @@ impl Core {
         self.model.too_quiet = result.gain_capped;
         if let Some(open) = self.model.open.as_mut() {
             open.clean_peaks = Some(Arc::clone(&result.peaks));
+            open.noise_distance = result.noise_distance;
         }
         if let Err(error) = self.playback.set_clean(
             Arc::clone(&result.samples),

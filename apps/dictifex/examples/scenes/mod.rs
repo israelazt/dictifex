@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use dictifex_domain::audio::SampleRange;
 use dictifex_domain::choices::{NoiseChoice, VolumeChoice};
+use dictifex_domain::events::NoiseDistance;
 use dictifex_domain::meter::Meter;
 use dictifex_domain::model::{Model, OpenView, RecordingView, TakeRow};
 use dictifex_domain::modes::{Listen, Mode};
@@ -79,6 +80,10 @@ fn editing(silence: bool) -> Model {
         duration_samples: 42 * u64::from(RATE),
         rate: RATE,
         clean_peaks: Some(Arc::clone(&peaks)),
+        noise_distance: silence.then_some(NoiseDistance {
+            before_db: 38.0,
+            after_db: 52.0,
+        }),
         peaks,
     });
     model

@@ -111,6 +111,15 @@ pub mod edit {
         format!("{duration}, grabada {when}")
     }
 
+    /// What the chain did to the noise, in a number that does not depend on the volume:
+    /// "El ruido queda 52 dB por debajo de la voz; antes, 38 dB."
+    pub fn noise_distance(after_db: f32, before_db: f32) -> String {
+        format!(
+            "El ruido queda {:.0} dB por debajo de la voz; antes, {:.0} dB.",
+            after_db, before_db
+        )
+    }
+
     /// `interval` is the stretch of the noise sample, like `0:00 a 0:03`.
     pub fn noise_explained(interval: &str) -> String {
         let (from, to) = interval.split_once(" a ").unwrap_or((interval, interval));
@@ -221,6 +230,14 @@ pub mod name_error {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_noise_distance_is_said_in_whole_decibels() {
+        assert_eq!(
+            edit::noise_distance(52.2, 37.6),
+            "El ruido queda 52 dB por debajo de la voz; antes, 38 dB."
+        );
+    }
 
     #[test]
     fn texts_with_data_say_what_the_design_says() {

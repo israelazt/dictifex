@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use crate::audio::SampleRange;
 use crate::choices::{CharacterChoice, EchoChoice, NoiseChoice, VolumeChoice};
+use crate::events::NoiseDistance;
 use crate::meter::Meter;
 use crate::modes::{Listen, Mode};
 use crate::peaks::Peaks;
@@ -32,6 +33,8 @@ pub struct OpenView {
     pub peaks: Arc<Peaks>,
     /// The peaks of the clean version, once it exists.
     pub clean_peaks: Option<Arc<Peaks>>,
+    /// How far under the voice the noise is, before and after (decision C4).
+    pub noise_distance: Option<NoiseDistance>,
 }
 
 /// The take being recorded.

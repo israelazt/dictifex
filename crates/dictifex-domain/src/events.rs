@@ -4,6 +4,14 @@ use std::sync::Arc;
 
 use crate::peaks::Peaks;
 
+/// How far under the voice the noise was, before and after the chain, in dB (decision C4). It
+/// does not depend on the volume.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct NoiseDistance {
+    pub before_db: f32,
+    pub after_db: f32,
+}
+
 /// The result of the signal chain for a take, as the interface and the player need it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CleanResult {
@@ -21,6 +29,8 @@ pub struct CleanResult {
     /// What the player adds to each version so that both sound equally loud (decision C3).
     pub original_gain_db: f32,
     pub clean_gain_db: f32,
+    /// How far under the voice the noise sample is; `None` without a noise sample.
+    pub noise_distance: Option<NoiseDistance>,
 }
 
 /// Something that happened and that the user may need to see.

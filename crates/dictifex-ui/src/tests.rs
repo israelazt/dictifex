@@ -55,6 +55,7 @@ fn editing() -> Model {
             duration_samples: 480_000,
             rate: 48_000,
             clean_peaks: None,
+            noise_distance: None,
             peaks,
         }),
         ..Model::default()
@@ -271,4 +272,40 @@ fn a_low_window_still_offers_every_card() {
     let found = actions(&view(&editing(), &cx));
     assert!(found.contains(&Action::SetEcho(EchoChoice::Medio)));
     assert!(found.contains(&Action::SetCharacter(CharacterChoice::Radio)));
+}
+
+#[test]
+fn the_noise_card_says_how_far_under_the_voice_the_noise_is_once_there_is_a_result() {
+    use dictifex_domain::events::NoiseDistance;
+    let words = |model: &Model| -> String {
+        frame(model, &UiState::default())
+            .list
+            .0
+            .iter()
+            .filter_map(|d| match d {
+                Draw::Text { text, .. } => Some(text.as_str()),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+            .join("|")
+    };
+    let mut model = editing();
+    model.noise_available = true;
+    model.noise = dictifex_domain::choices::NoiseChoice::Medio;
+    assert!(!words(&model).contains("por debajo de la voz"));
+    if let Some(open) = model.open.as_mut() {
+        open.noise_distance = Some(NoiseDistance {
+            before_db: 38.0,
+            after_db: 52.0,
+        });
+    }
+    assert!(words(&model).contains("El ruido queda 52 dB por debajo de la voz; antes, 38 dB."));
+    model.processing = Some(0.4);
+    assert!(
+        !words(&model).contains("por debajo de la voz"),
+        "not while it is recalculated"
+    );
+    model.processing = None;
+    model.noise = dictifex_domain::choices::NoiseChoice::No;
+    assert!(!words(&model).contains("por debajo de la voz"));
 }

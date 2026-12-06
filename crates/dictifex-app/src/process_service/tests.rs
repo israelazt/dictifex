@@ -31,11 +31,39 @@ fn the_result_carries_the_gains_that_make_both_versions_equally_loud() {
         true_peak_db: -25.0,
         sample_peak_db: -26.0,
     };
-    let result = clean_result(chain);
+    let result = clean_result(chain, None);
     assert_eq!(
         (result.original_gain_db, result.clean_gain_db),
         (25.0, -3.0)
     );
+}
+
+#[test]
+fn the_distance_between_the_voice_and_the_noise_does_not_depend_on_the_volume() {
+    let original: Vec<f32> = (0..1000)
+        .map(|i| if i < 400 { 0.001 } else { 0.2 })
+        .collect();
+    let mut chain = output(1000);
+    chain.samples = original.iter().map(|x| x * 0.5).collect();
+    chain.before.integrated_lufs = -16.0;
+    chain.after.integrated_lufs = -16.0 - 6.0206;
+    let range = SampleRange { start: 0, end: 400 };
+    let distance = noise_distance(&original, &chain, range).unwrap();
+    assert!(
+        (distance.before_db - distance.after_db).abs() < 0.01,
+        "{distance:?}"
+    );
+    assert!(noise_distance(
+        &original,
+        &chain,
+        SampleRange {
+            start: 2000,
+            end: 3000
+        }
+    )
+    .is_none());
+    chain.after.integrated_lufs = f32::NEG_INFINITY;
+    assert!(noise_distance(&original, &chain, range).is_none());
 }
 
 /// A chain that answers at once and counts how many times it ran.
