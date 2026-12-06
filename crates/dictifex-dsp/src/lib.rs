@@ -4,6 +4,8 @@
 
 pub mod biquad;
 pub mod level;
+pub mod loudness;
+pub mod silence;
 
 #[cfg(test)]
 mod testing;
