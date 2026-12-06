@@ -14,6 +14,9 @@ use crate::stft::{Stft, FRAME, HOP};
 
 /// Frames between the sound and the tail it leaves: 6 × 10.7 ms, longer than one window.
 const DELAY_FRAMES: usize = 6;
+/// How fast the gain of a bin may fall (decision C2): it rises at once and falls with this time
+/// constant, so a bin does not flicker between frames (musical noise).
+const RELEASE_SECONDS: f32 = 0.05;
 /// The cancel flag is read every this many frames.
 const CANCEL_EVERY: usize = 256;
 
@@ -60,10 +63,24 @@ impl Reverb {
         progress: &mut dyn FnMut(f32),
         cancel: &AtomicBool,
     ) -> Result<Vec<f32>, String> {
+        self.process_with(Some(RELEASE_SECONDS), input, rate, progress, cancel)
+    }
+
+    /// [`Reverb::process`] with the release of the gain chosen; `None` leaves the gain of each
+    /// frame as it came (to compare in the tests).
+    fn process_with(
+        &self,
+        release_seconds: Option<f32>,
+        input: &[f32],
+        rate: u32,
+        progress: &mut dyn FnMut(f32),
+        cancel: &AtomicBool,
+    ) -> Result<Vec<f32>, String> {
         let hop_seconds = HOP as f32 / rate as f32;
         // Power left after DELAY_FRAMES hops of a tail that falls 60 dB in rt60 seconds.
         let fade = 10f32.powf(-6.0 * DELAY_FRAMES as f32 * hop_seconds / self.rt60_seconds);
         let floor = 10f32.powf(-self.reduction_db / 20.0);
+        let fall = release_seconds.map(|seconds| (-hop_seconds / seconds).exp());
         let half = FRAME / 2;
         let total = Stft::frame_count(input.len());
         let mut history = vec![vec![0.0_f32; half + 1]; DELAY_FRAMES + 1];
@@ -85,7 +102,9 @@ impl Reverb {
                 let now = smoothed(&power, k);
                 let late = fade * smoothed(earlier, k) * self.strength;
                 let kept = if now > 0.0 { 1.0 - late / now } else { 1.0 };
-                *g = kept.max(floor * floor).sqrt();
+                let raw = kept.max(floor * floor).sqrt();
+                // `g` still holds the gain of the frame before.
+                *g = fall.map_or(raw, |fall| raw.max(*g * fall));
             }
             for (k, bin) in spectrum.iter_mut().enumerate() {
                 *bin *= gain[if k <= half { k } else { FRAME - k }];
@@ -161,6 +180,34 @@ mod tests {
         let medio = effect(EchoLevel::Medio).0;
         let fuerte = effect(EchoLevel::Fuerte).0;
         assert!(suave < medio && medio < fuerte, "{suave} {medio} {fuerte}");
+    }
+
+    /// The spread of the level of a steady noise in windows of 10 ms, in dB.
+    fn flutter(release_seconds: Option<f32>) -> f32 {
+        let hiss = noise(7, 10f32.powf(-30.0 / 20.0) * 3f32.sqrt(), RATE as usize * 2);
+        let out = EchoLevel::Medio
+            .reverb()
+            .process_with(
+                release_seconds,
+                &hiss,
+                RATE,
+                &mut |_| {},
+                &AtomicBool::new(false),
+            )
+            .unwrap();
+        let levels: Vec<f32> = out[at(0.5)..at(1.5)].chunks(at(0.01)).map(rms_db).collect();
+        let mean = levels.iter().sum::<f32>() / levels.len() as f32;
+        (levels.iter().map(|l| (l - mean).powi(2)).sum::<f32>() / levels.len() as f32).sqrt()
+    }
+
+    #[test]
+    fn the_gain_of_the_echo_removal_does_not_flutter_on_a_steady_noise() {
+        let smooth = flutter(Some(RELEASE_SECONDS));
+        let raw = flutter(None);
+        assert!(
+            smooth < raw,
+            "{smooth} dB with the release, {raw} dB without"
+        );
     }
 
     #[test]
