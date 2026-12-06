@@ -11,11 +11,11 @@ const ABOVE_FLOOR_DB: f32 = 6.0;
 /// A silent window is also never louder than this.
 const ABSOLUTE_MAX_DB: f32 = -40.0;
 /// The shortest silence that is worth learning from.
-const MIN_RUN_MS: usize = 500;
+const MIN_RUN_MS: usize = 300;
 /// The sample never lasts more than this.
 const MAX_SAMPLE_MS: usize = 3000;
 /// Taken off the end of the run so the sample never touches the start of the voice.
-const TAIL_MARGIN_MS: usize = 100;
+const TAIL_MARGIN_MS: usize = 50;
 
 /// The samples of the first silence of `samples`, or `None` when there is not one.
 pub fn first_silence(samples: &[f32], rate: u32) -> Option<Range<usize>> {
@@ -88,14 +88,14 @@ mod tests {
     fn a_silence_at_the_start_is_found_minus_the_tail_margin() {
         let audio = [hush(-60.0, 2.0), tone(3.0)].concat();
         let (a, b) = secs(first_silence(&audio, RATE).unwrap());
-        assert!(a.abs() < 0.01 && (b - 1.9).abs() < 0.01, "{a} {b}");
+        assert!(a.abs() < 0.01 && (b - 1.95).abs() < 0.01, "{a} {b}");
     }
 
     #[test]
     fn a_silence_after_some_voice_is_found_there() {
         let audio = [tone(4.0), hush(-60.0, 2.0), tone(2.0)].concat();
         let (a, b) = secs(first_silence(&audio, RATE).unwrap());
-        assert!((a - 4.0).abs() < 0.01 && (b - 5.9).abs() < 0.01, "{a} {b}");
+        assert!((a - 4.0).abs() < 0.01 && (b - 5.95).abs() < 0.01, "{a} {b}");
     }
 
     #[test]
@@ -106,9 +106,16 @@ mod tests {
     }
 
     #[test]
-    fn a_pause_of_0_3_seconds_is_not_enough() {
-        let audio = [tone(3.0), hush(-60.0, 0.3), tone(3.0)].concat();
+    fn a_pause_of_0_2_seconds_is_not_enough() {
+        let audio = [tone(3.0), hush(-60.0, 0.2), tone(3.0)].concat();
         assert_eq!(first_silence(&audio, RATE), None);
+    }
+
+    #[test]
+    fn half_a_second_of_silence_before_the_voice_is_enough() {
+        let audio = [hush(-70.0, 0.45), tone(3.0)].concat();
+        let (a, b) = secs(first_silence(&audio, RATE).unwrap());
+        assert!(a.abs() < 0.01 && (b - 0.4).abs() < 0.01, "{a} {b}");
     }
 
     #[test]

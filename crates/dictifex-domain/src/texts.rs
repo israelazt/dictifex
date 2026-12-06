@@ -75,7 +75,7 @@ pub mod edit {
     pub const NOISE_STRONG: &str = "Fuerte";
     pub const NOISE_OFF_EXPLAINED: &str = "La toma queda tal como se grabó.";
     pub const NO_SILENCE: &str =
-        "No hay silencio para aprender el ruido. Graba 2 segundos sin hablar al principio.";
+        "No hay silencio para aprender el ruido. Deja un segundo sin hablar al principio de la toma.";
     pub const VOLUME: &str = "Volumen";
     pub const TARGET_VOICE: &str = "Voz en off";
     pub const TARGET_VIDEO: &str = "Vídeo";
