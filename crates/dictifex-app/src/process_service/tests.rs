@@ -23,6 +23,21 @@ fn output(len: usize) -> ChainOutput {
     }
 }
 
+#[test]
+fn the_result_carries_the_gains_that_make_both_versions_equally_loud() {
+    let mut chain = output(100);
+    chain.before = Loudness {
+        integrated_lufs: -44.0,
+        true_peak_db: -25.0,
+        sample_peak_db: -26.0,
+    };
+    let result = clean_result(chain);
+    assert_eq!(
+        (result.original_gain_db, result.clean_gain_db),
+        (25.0, -3.0)
+    );
+}
+
 /// A chain that answers at once and counts how many times it ran.
 fn counting(runs: &Arc<AtomicUsize>) -> ChainFn {
     let runs = Arc::clone(runs);

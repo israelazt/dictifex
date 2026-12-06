@@ -30,6 +30,9 @@ pub struct Mixer {
     position: usize,
     playing: bool,
     fade: Option<Fade>,
+    /// What each version is multiplied by (linear), to hear both equally loud.
+    original_gain: f32,
+    clean_gain: f32,
 }
 
 impl Mixer {
@@ -42,7 +45,15 @@ impl Mixer {
             position: 0,
             playing: false,
             fade: None,
+            original_gain: 1.0,
+            clean_gain: 1.0,
         }
+    }
+
+    /// The gains of listening, in dB, of the original and of the clean version.
+    pub fn set_gains(&mut self, original_db: f32, clean_db: f32) {
+        self.original_gain = 10f32.powf(original_db / 20.0);
+        self.clean_gain = 10f32.powf(clean_db / 20.0);
     }
 
     pub fn rate(&self) -> u32 {
@@ -105,11 +116,14 @@ impl Mixer {
     }
 
     fn sample(&self, source: Listen, index: usize) -> f32 {
-        let from = match source {
-            Listen::Limpio => self.clean.as_deref().unwrap_or(&self.original),
-            Listen::Original => &self.original,
+        let (from, gain) = match source {
+            Listen::Limpio => (
+                self.clean.as_deref().unwrap_or(&self.original),
+                self.clean_gain,
+            ),
+            Listen::Original => (&self.original[..], self.original_gain),
         };
-        from.get(index).copied().unwrap_or(0.0)
+        from.get(index).copied().unwrap_or(0.0) * gain
     }
 
     /// Writes mono samples to `out`: the take while it plays, silence otherwise. Reaching the
@@ -211,6 +225,24 @@ mod tests {
             .all(|w| ((w[1] - w[0]) - step).abs() < 1e-5));
         assert!((out[479] - 0.75).abs() < 0.01);
         assert!(out[480..].iter().all(|&s| s == 0.75));
+    }
+
+    #[test]
+    fn the_listening_gains_multiply_each_version_and_the_switch_stays_smooth() {
+        let mut m = mixer(true);
+        m.set_gains(6.0, -6.0);
+        m.play(0, Listen::Original);
+        let mut out = vec![0.0; 10];
+        m.fill(&mut out);
+        let doubled = 0.25 * 10f32.powf(6.0 / 20.0);
+        assert!(out.iter().all(|&s| (s - doubled).abs() < 1e-6), "{out:?}");
+        m.switch(Listen::Limpio);
+        let mut out = vec![0.0; 600];
+        m.fill(&mut out);
+        let halved = 0.75 * 10f32.powf(-6.0 / 20.0);
+        // From 0.50 down to 0.37 in a straight line: no jump.
+        assert!(out[..480].windows(2).all(|w| w[1] < w[0]));
+        assert!((out[0] - doubled).abs() < 1e-6 && (out[599] - halved).abs() < 1e-6);
     }
 
     #[test]

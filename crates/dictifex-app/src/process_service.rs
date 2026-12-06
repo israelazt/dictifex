@@ -15,7 +15,7 @@ use dictifex_dsp::chain::{self, ChainOutput, ChainSettings};
 use dictifex_dsp::dereverb::EchoLevel;
 use dictifex_dsp::noise_level::NoiseLevel;
 use dictifex_dsp::silence::first_silence;
-use dictifex_dsp::target::Target;
+use dictifex_dsp::target::{ab_gains, Target};
 use dictifex_dsp::voice::Character;
 
 /// A change waits this long for another one before the calculation starts.
@@ -260,6 +260,7 @@ impl ProcessService {
 }
 
 fn clean_result(output: ChainOutput) -> CleanResult {
+    let gains = ab_gains(&output.before, output.after.integrated_lufs);
     CleanResult {
         peaks: Arc::new(Peaks::build(&output.samples)),
         samples: output.samples.into(),
@@ -267,6 +268,8 @@ fn clean_result(output: ChainOutput) -> CleanResult {
         lufs_after: output.after.integrated_lufs,
         true_peak_after: output.after.true_peak_db,
         gain_capped: output.gain_capped,
+        original_gain_db: gains.original_db,
+        clean_gain_db: gains.clean_db,
     }
 }
 

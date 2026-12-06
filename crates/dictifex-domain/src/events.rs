@@ -18,6 +18,9 @@ pub struct CleanResult {
     pub true_peak_after: f32,
     /// The audio was so quiet that the gain stopped at its maximum.
     pub gain_capped: bool,
+    /// What the player adds to each version so that both sound equally loud (decision C3).
+    pub original_gain_db: f32,
+    pub clean_gain_db: f32,
 }
 
 /// Something that happened and that the user may need to see.

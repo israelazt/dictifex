@@ -192,7 +192,10 @@ impl Core {
         if let Some(open) = self.model.open.as_mut() {
             open.clean_peaks = Some(Arc::clone(&result.peaks));
         }
-        if let Err(error) = self.playback.set_clean(Arc::clone(&result.samples)) {
+        if let Err(error) = self.playback.set_clean(
+            Arc::clone(&result.samples),
+            (result.original_gain_db, result.clean_gain_db),
+        ) {
             log_warn!("no se pudo cambiar a la versión limpia: {error}");
         }
         self.clean = Some(result);

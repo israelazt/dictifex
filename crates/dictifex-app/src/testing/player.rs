@@ -19,6 +19,10 @@ pub enum PlayerCall {
     },
     Pause,
     Switch(Listen),
+    SetGains {
+        original_db: f32,
+        clean_db: f32,
+    },
 }
 
 #[derive(Default)]
@@ -103,6 +107,14 @@ impl Player for FakePlayer {
         let mut state = self.0.lock().unwrap();
         state.calls.push(PlayerCall::Switch(source));
         state.source = source;
+    }
+
+    fn set_gains(&mut self, original_db: f32, clean_db: f32) {
+        let mut state = self.0.lock().unwrap();
+        state.calls.push(PlayerCall::SetGains {
+            original_db,
+            clean_db,
+        });
     }
 
     fn position(&self) -> usize {

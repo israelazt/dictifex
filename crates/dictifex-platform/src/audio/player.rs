@@ -153,6 +153,10 @@ impl Player for WasapiPlayer {
         self.shared.mixer().switch(source);
     }
 
+    fn set_gains(&mut self, original_db: f32, clean_db: f32) {
+        self.shared.mixer().set_gains(original_db, clean_db);
+    }
+
     fn position(&self) -> usize {
         let mixer = self.shared.mixer();
         if mixer.is_playing() {

@@ -43,6 +43,7 @@ impl PlaybackService {
         self.clean = clean;
         self.head = 0;
         self.playing = false;
+        self.player.set_gains(0.0, 0.0);
         self.player
             .load(self.rate, Arc::clone(&self.original), self.clean.clone())
     }
@@ -96,10 +97,13 @@ impl PlaybackService {
     }
 
     /// The clean version arrived (or changed): it takes over at the same sample.
-    pub fn set_clean(&mut self, clean: Arc<[f32]>) -> Result<(), String> {
+    /// `gains` are what the player adds to the original and to the clean version so that both
+    /// sound equally loud.
+    pub fn set_clean(&mut self, clean: Arc<[f32]>, gains: (f32, f32)) -> Result<(), String> {
         let at = self.position();
         let was_playing = self.playing;
         self.clean = Some(clean);
+        self.player.set_gains(gains.0, gains.1);
         self.player
             .load(self.rate, Arc::clone(&self.original), self.clean.clone())?;
         self.head = at;
@@ -228,7 +232,9 @@ mod tests {
         );
         service.toggle().unwrap();
         fake.set_position(500);
-        service.set_clean(Arc::from(vec![0.0; 1000])).unwrap();
+        service
+            .set_clean(Arc::from(vec![0.0; 1000]), (0.0, 0.0))
+            .unwrap();
         assert!(service.is_playing());
         assert_eq!(service.source(), Listen::Limpio);
         assert_eq!(
@@ -241,10 +247,37 @@ mod tests {
     }
 
     #[test]
+    fn the_clean_version_brings_the_gains_that_equal_the_loudness_and_a_new_take_resets_them() {
+        let (mut service, fake) = service(false);
+        service
+            .set_clean(Arc::from(vec![0.0; 1000]), (25.0, -3.0))
+            .unwrap();
+        assert!(fake.calls().contains(&PlayerCall::SetGains {
+            original_db: 25.0,
+            clean_db: -3.0
+        }));
+        service
+            .load(48_000, Arc::from(vec![0.0; 100]), None)
+            .unwrap();
+        assert_eq!(
+            fake.calls().iter().rev().find_map(|call| match call {
+                PlayerCall::SetGains {
+                    original_db,
+                    clean_db,
+                } => Some((*original_db, *clean_db)),
+                _ => None,
+            }),
+            Some((0.0, 0.0))
+        );
+    }
+
+    #[test]
     fn the_clean_version_arriving_while_paused_keeps_the_head() {
         let (mut service, _) = service(false);
         service.seek(123).unwrap();
-        service.set_clean(Arc::from(vec![0.0; 1000])).unwrap();
+        service
+            .set_clean(Arc::from(vec![0.0; 1000]), (0.0, 0.0))
+            .unwrap();
         assert_eq!((service.is_playing(), service.position()), (false, 123));
     }
 

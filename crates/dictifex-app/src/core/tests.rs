@@ -401,3 +401,30 @@ fn the_character_of_the_voice_is_kept_in_the_take_and_named_in_the_summary() {
         "Ruido medio, voz de radio, volumen para voz en off"
     );
 }
+
+#[test]
+fn the_player_gets_the_gains_that_make_the_original_and_the_clean_version_equally_loud() {
+    let mut rig = Rig::new();
+    record_the_first_take(&mut rig);
+    rig.wait_for_clean();
+    let gains: Vec<(f32, f32)> = rig
+        .player
+        .calls()
+        .into_iter()
+        .filter_map(|call| match call {
+            PlayerCall::SetGains {
+                original_db,
+                clean_db,
+            } => Some((original_db, clean_db)),
+            _ => None,
+        })
+        .collect();
+    // The first are the ones of opening the take (none), the last are the calculation's.
+    assert_eq!(gains.first(), Some(&(0.0, 0.0)));
+    let (original_db, clean_db) = *gains.last().unwrap();
+    assert!(
+        original_db.is_finite() && original_db <= 30.0,
+        "{original_db}"
+    );
+    assert!(clean_db.is_finite() && clean_db <= 0.0, "{clean_db}");
+}

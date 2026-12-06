@@ -121,6 +121,8 @@ pub trait Player: Send {
     fn pause(&mut self);
     /// Changes the source at the same sample, with a short crossfade.
     fn switch(&mut self, source: Listen);
+    /// What is added to each version when it sounds, so that both are equally loud.
+    fn set_gains(&mut self, original_db: f32, clean_db: f32);
     fn position(&self) -> usize;
     fn is_playing(&self) -> bool;
 }
