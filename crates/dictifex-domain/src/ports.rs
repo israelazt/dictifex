@@ -43,6 +43,13 @@ pub trait Microphones: Send {
     fn list(&self) -> Result<Vec<MicInfo>, String>;
 }
 
+/// The input volume of a microphone as the system keeps it, 0.0 to 1.0. It is the same slider
+/// the sound settings of the system show, so changing it changes it for every program.
+pub trait MicLevel: Send {
+    fn get(&self, mic_id: &str) -> Result<f32, String>;
+    fn set(&mut self, mic_id: &str, level: f32) -> Result<(), String>;
+}
+
 /// What an open microphone reports to its sink.
 #[derive(Debug, Clone, PartialEq)]
 pub enum CaptureEvent {

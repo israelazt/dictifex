@@ -28,6 +28,7 @@ pub mod app {
 pub mod record {
     pub const READY: &str = "Lista para grabar. Haz una prueba de nivel";
     pub const LEVEL: &str = "Nivel";
+    pub const INPUT_LEVEL: &str = "Volumen de entrada";
     pub const LEVEL_OK: &str = "Nivel correcto";
     pub const LEVEL_NEAR: &str = "Bien, cerca del límite";
     pub const LEVEL_HIGH: &str = "Muy alto: aléjate un poco";
@@ -159,6 +160,7 @@ pub mod toast {
     pub const TEST_LEVEL: &str = "Habla unos segundos y mira el nivel";
     pub const MIC_LOST: &str = "Micrófono desconectado. La toma se guardó";
     pub const TWO_HOURS: &str = "Llevas 2 horas grabando";
+    pub const LOW_LEVEL: &str = "Nivel bajo: sube el volumen de entrada";
 
     pub fn saved(number: u32) -> String {
         format!("Toma {number} guardada")

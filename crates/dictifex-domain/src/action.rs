@@ -13,6 +13,8 @@ pub enum Action {
     /// "Probar nivel": only tells the user what to do; the meter is always on.
     TestLevel,
     SelectMic(String),
+    /// The input volume of the chosen microphone, 0.0 to 1.0.
+    SetMicLevel(f32),
     OpenTake(u32),
     SetNoise(NoiseChoice),
     SetVolume(VolumeChoice),

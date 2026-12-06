@@ -10,7 +10,7 @@ use dictifex_domain::ports::MicInfo;
 use dictifex_domain::take::TakeStatus;
 
 use crate::tokens::DARK;
-use crate::{seek_sample, view, Ctx, Frame, Target, UiState};
+use crate::{seek_sample, slider_level, view, Ctx, Frame, Target, UiState};
 use dictifex_domain::draw::Rect;
 
 struct Ruler;
@@ -181,4 +181,57 @@ fn a_toast_is_drawn_and_takes_no_clicks() {
         .0
         .iter()
         .any(|d| matches!(d, Draw::Text { text, .. } if text == "Toma 1 guardada")));
+}
+
+fn with_mic(level: Option<f32>) -> Model {
+    Model {
+        mode: Mode::Grabar,
+        mics: vec![MicInfo {
+            id: "m".into(),
+            name: "Mic".into(),
+            is_default: true,
+        }],
+        mic: Some("m".into()),
+        mic_level: level,
+        ..Model::default()
+    }
+}
+
+fn slider_track(frame: &Frame) -> Option<Rect> {
+    frame.hits.iter().find_map(|h| match h.target {
+        Target::Level { track } => Some(track),
+        _ => None,
+    })
+}
+
+#[test]
+fn the_volume_slider_is_there_only_when_it_can_be_used() {
+    assert!(slider_track(&frame(&with_mic(Some(0.5)), &UiState::default())).is_some());
+    assert!(slider_track(&frame(&with_mic(None), &UiState::default())).is_none());
+    let mut recording = with_mic(Some(0.5));
+    recording.recording = Some(dictifex_domain::model::RecordingView {
+        number: 1,
+        elapsed_samples: 0,
+        peaks: Peaks::default(),
+    });
+    assert!(slider_track(&frame(&recording, &UiState::default())).is_none());
+}
+
+#[test]
+fn the_volume_slider_maps_the_pointer_to_a_level() {
+    let track = Rect::new(100, 0, 400, 4);
+    assert_eq!(slider_level(track, 100), 0.0);
+    assert_eq!(slider_level(track, 300), 0.5);
+    assert_eq!(slider_level(track, 900), 1.0);
+    assert_eq!(slider_level(track, -50), 0.0);
+}
+
+#[test]
+fn the_percentage_shown_is_the_level() {
+    let f = frame(&with_mic(Some(0.724)), &UiState::default());
+    assert!(f
+        .list
+        .0
+        .iter()
+        .any(|d| matches!(d, Draw::Text { text, .. } if text == "72 %")));
 }

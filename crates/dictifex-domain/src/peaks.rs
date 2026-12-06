@@ -3,6 +3,10 @@
 
 use crate::audio::SampleRange;
 
+/// A take whose loudest sample is under this is too quiet to be worth the noise it will take to
+/// bring it up (dBFS).
+pub const LOW_PEAK_DB: f32 = -18.0;
+
 /// Samples summarised by one block.
 pub const BLOCK: usize = 256;
 /// Bars of the waveform when there is room for all of them (V12).
@@ -43,6 +47,12 @@ impl Peaks {
             }
             self.samples += 1;
         }
+    }
+
+    /// The loudest sample, in dBFS; `f32::NEG_INFINITY` for silence.
+    pub fn peak_db(&self) -> f32 {
+        let loudest = self.blocks.iter().fold(0.0_f32, |m, p| m.max(*p));
+        20.0 * loudest.log10()
     }
 
     /// How many samples are summarised.
@@ -172,5 +182,13 @@ mod tests {
         eprintln!("bars of 1 h: {took:?}");
         assert_eq!(bars.len(), 100);
         assert!(took.as_millis() < 5, "{took:?}");
+    }
+
+    #[test]
+    fn the_peak_in_db_is_the_loudest_sample() {
+        assert!((Peaks::build(&[0.0, -0.5, 0.25]).peak_db() + 6.02).abs() < 0.01);
+        assert!((Peaks::build(&[1.0]).peak_db()).abs() < 1e-6);
+        assert_eq!(Peaks::build(&[0.0; 10]).peak_db(), f32::NEG_INFINITY);
+        assert_eq!(Peaks::default().peak_db(), f32::NEG_INFINITY);
     }
 }

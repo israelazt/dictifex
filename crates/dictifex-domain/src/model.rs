@@ -83,6 +83,8 @@ pub struct Model {
     pub toast: Option<Toast>,
     pub mics: Vec<MicInfo>,
     pub mic: Option<String>,
+    /// The input volume of the chosen microphone; `None` when the system does not say.
+    pub mic_level: Option<f32>,
     pub panel_open: bool,
     pub renaming: Option<Renaming>,
     pub confirm_delete: Option<u32>,

@@ -53,6 +53,7 @@ fn base() -> Model {
             is_default: true,
         }],
         mic: Some("mic".to_string()),
+        mic_level: Some(0.72),
         noise_available: true,
         ..Model::default()
     }

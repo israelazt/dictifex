@@ -16,6 +16,7 @@ impl Core {
             self.model.toast = None;
         }
         self.pump_capture(now);
+        self.follow_mic_level(now);
         for event in self.process.poll(now) {
             self.handle(event);
         }

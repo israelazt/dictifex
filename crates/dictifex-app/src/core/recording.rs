@@ -2,10 +2,16 @@
 
 use dictifex_domain::model::RecordingView;
 use dictifex_domain::modes::Mode;
+use dictifex_domain::peaks::LOW_PEAK_DB;
 use dictifex_domain::texts;
 use dictifex_domain::{log_info, log_warn};
 
+use dictifex_domain::events::AppEvent;
+
 use super::Core;
+
+/// How often the volume of the microphone is read again while the record mode is open.
+const LEVEL_READ_EVERY_MS: u64 = 1000;
 
 impl Core {
     pub(super) fn refresh_mics(&mut self) {
@@ -34,6 +40,7 @@ impl Core {
         self.model.open = None;
         self.model.next_number = self.project.next_number;
         self.refresh_takes();
+        self.read_mic_level();
         if let Some(mic) = self.model.mic.clone() {
             match self.capture.open(&mic) {
                 Ok(info) => log_info!(
@@ -88,6 +95,48 @@ impl Core {
         }
     }
 
+    /// Reads the volume the system has for the chosen microphone.
+    pub(super) fn read_mic_level(&mut self) {
+        self.level_read_ms = self.now_ms();
+        self.model.mic_level =
+            self.model
+                .mic
+                .as_deref()
+                .and_then(|mic| match self.mic_level.get(mic) {
+                    Ok(level) => Some(level.clamp(0.0, 1.0)),
+                    Err(error) => {
+                        log_warn!("no se pudo leer el volumen de entrada: {error}");
+                        None
+                    }
+                });
+    }
+
+    /// Moves the volume of the chosen microphone in the system; not while recording.
+    pub(super) fn set_mic_level(&mut self, level: f32) {
+        let Some(mic) = self.model.mic.clone() else {
+            return;
+        };
+        if self.record.is_recording() || self.model.mic_level.is_none() || level.is_nan() {
+            return;
+        }
+        let level = level.clamp(0.0, 1.0);
+        match self.mic_level.set(&mic, level) {
+            Ok(()) => {
+                self.model.mic_level = Some(level);
+                self.level_read_ms = self.now_ms();
+            }
+            Err(error) => log_warn!("no se pudo cambiar el volumen de entrada: {error}"),
+        }
+    }
+
+    /// Someone may move the slider in the sound settings: it is read again now and then.
+    pub(super) fn follow_mic_level(&mut self, now: u64) {
+        let due = now.saturating_sub(self.level_read_ms) >= LEVEL_READ_EVERY_MS;
+        if due && self.model.mode == Mode::Grabar && !self.record.is_recording() {
+            self.read_mic_level();
+        }
+    }
+
     pub(super) fn test_level(&mut self) {
         self.toast(texts::toast::TEST_LEVEL);
     }
@@ -105,8 +154,26 @@ impl Core {
     }
 
     pub(super) fn stop_recording(&mut self) {
+        let quiet = self
+            .record
+            .peaks()
+            .is_some_and(|peaks| peaks.peak_db() < LOW_PEAK_DB);
         match self.record.stop(&mut self.project) {
-            Ok(events) => events.into_iter().for_each(|e| self.handle(e)),
+            Ok(events) => {
+                let saved = events.iter().find_map(|e| match e {
+                    AppEvent::TakeSaved(n) => Some(*n),
+                    _ => None,
+                });
+                events.into_iter().for_each(|e| self.handle(e));
+                if let (true, Some(number)) = (quiet, saved) {
+                    let text = format!(
+                        "{}. {}",
+                        texts::toast::saved(number),
+                        texts::toast::LOW_LEVEL
+                    );
+                    self.toast(text);
+                }
+            }
             Err(error) => log_warn!("no se pudo guardar la toma: {error}"),
         }
     }

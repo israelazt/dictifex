@@ -6,7 +6,7 @@ use dictifex_domain::ports::{CaptureEvent, MicInfo};
 use std::time::{Duration, Instant};
 
 use super::{
-    FakeCapture, FakeClock, FakeExporter, FakeLocalTime, FakeMicrophones, FakePlayer,
+    FakeCapture, FakeClock, FakeExporter, FakeLocalTime, FakeMicLevel, FakeMicrophones, FakePlayer,
     FakeSaveDialog, FakeStore, FakeTakeFiles,
 };
 use crate::core::{Core, Ports};
@@ -29,6 +29,7 @@ pub struct Rig {
     pub dialog: FakeSaveDialog,
     pub exporter: FakeExporter,
     pub mics: FakeMicrophones,
+    pub level: FakeMicLevel,
 }
 
 impl Rig {
@@ -49,10 +50,12 @@ impl Rig {
             name: "Desktop Microphone (RØDE NT-USB Mini)".into(),
             is_default: true,
         }]);
+        let level = FakeMicLevel::at(0.5);
         let core = Core::new(Ports {
             clock: Box::new(clock.clone()),
             time: Box::new(FakeLocalTime::at(NOW)),
             microphones: Box::new(mics.clone()),
+            mic_level: Box::new(level.clone()),
             capture: Box::new(capture.clone()),
             files: Box::new(files.clone()),
             exporter: Box::new(exporter.clone()),
@@ -71,6 +74,7 @@ impl Rig {
             dialog,
             exporter,
             mics,
+            level,
         }
     }
 

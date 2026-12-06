@@ -23,7 +23,7 @@ mod take_files;
 mod test_folder;
 
 #[cfg(windows)]
-pub use audio::{WasapiCapture, WasapiMicrophones, WasapiPlayer};
+pub use audio::{WasapiCapture, WasapiMicLevel, WasapiMicrophones, WasapiPlayer};
 pub use clock::SystemClock;
 #[cfg(windows)]
 pub use data_folder::data_folder;

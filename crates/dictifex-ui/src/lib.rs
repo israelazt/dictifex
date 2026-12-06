@@ -16,7 +16,7 @@ mod wave;
 pub mod icons;
 pub mod tokens;
 
-pub use frame::{seek_sample, view, Ctx, Frame, Hit, Target, UiState, WindowButton};
+pub use frame::{seek_sample, slider_level, view, Ctx, Frame, Hit, Target, UiState, WindowButton};
 
 #[cfg(test)]
 mod tests;

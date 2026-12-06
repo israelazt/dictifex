@@ -5,6 +5,8 @@ mod capture;
 #[cfg(windows)]
 mod com;
 #[cfg(windows)]
+mod mic_level;
+#[cfg(windows)]
 mod microphones;
 mod mixer;
 #[cfg(windows)]
@@ -14,6 +16,8 @@ mod player;
 pub use capture::WasapiCapture;
 #[cfg(windows)]
 pub(crate) use com::ComThread;
+#[cfg(windows)]
+pub use mic_level::WasapiMicLevel;
 #[cfg(windows)]
 pub use microphones::WasapiMicrophones;
 #[cfg(windows)]

@@ -12,7 +12,8 @@ use dictifex_domain::action::Action;
 use dictifex_domain::events::CleanResult;
 use dictifex_domain::model::{Model, Toast};
 use dictifex_domain::ports::{
-    Capture, Clock, Exporter, LocalTime, Microphones, Player, ProjectStore, SaveDialog, TakeFiles,
+    Capture, Clock, Exporter, LocalTime, MicLevel, Microphones, Player, ProjectStore, SaveDialog,
+    TakeFiles,
 };
 use dictifex_domain::project::Project;
 use dictifex_domain::settings::Settings;
@@ -34,6 +35,7 @@ pub struct Ports {
     pub clock: Box<dyn Clock>,
     pub time: Box<dyn LocalTime>,
     pub microphones: Box<dyn Microphones>,
+    pub mic_level: Box<dyn MicLevel>,
     pub capture: Box<dyn Capture>,
     pub files: Box<dyn TakeFiles>,
     pub exporter: Box<dyn Exporter>,
@@ -46,6 +48,9 @@ pub struct Core {
     clock: Box<dyn Clock>,
     time: SharedTime,
     microphones: Box<dyn Microphones>,
+    mic_level: Box<dyn MicLevel>,
+    /// When the volume of the microphone was last read from the system.
+    level_read_ms: u64,
     store: SharedStore,
     capture: CaptureService,
     record: RecordService,
@@ -86,6 +91,8 @@ impl Core {
             clock: ports.clock,
             time: time.clone(),
             microphones: ports.microphones,
+            mic_level: ports.mic_level,
+            level_read_ms: 0,
             store: store.clone(),
             capture: CaptureService::new(ports.capture),
             record: RecordService::new(Box::new(files), Box::new(store.clone()), Box::new(time)),
@@ -123,6 +130,7 @@ impl Core {
             Action::DiscardRecording => self.discard_recording(),
             Action::TestLevel => self.test_level(),
             Action::SelectMic(id) => self.select_mic(&id),
+            Action::SetMicLevel(level) => self.set_mic_level(level),
             Action::OpenTake(id) => self.open_take(id),
             Action::SetNoise(choice) => self.set_noise(choice),
             Action::SetVolume(choice) => self.set_volume(choice),

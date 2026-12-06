@@ -2,20 +2,20 @@
 //! the real window and the painter. No decisions: the rules live in the core and the domain.
 
 mod input;
+mod parts;
 
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use dictifex_app::core::{Core, Ports};
+use dictifex_app::core::Core;
 use dictifex_domain::action::Action;
+use dictifex_domain::draw::Rect;
 use dictifex_domain::modes::Mode;
 use dictifex_domain::{log_error, log_info, log_warn};
-use dictifex_platform::{
-    data_folder, Fonts, HoundExporter, HoundTakeFiles, JsonProjectStore, SystemClock,
-    WasapiCapture, WasapiMicrophones, WasapiPlayer, WindowRenderer, WindowsLocalTime,
-    WindowsSaveDialog,
+use dictifex_platform::{Fonts, WindowRenderer};
+use dictifex_ui::{
+    seek_sample, slider_level, tokens, view, Ctx, Frame, Target, UiState, WindowButton,
 };
-use dictifex_ui::{seek_sample, tokens, view, Ctx, Frame, Target, UiState, WindowButton};
 use winit::application::ApplicationHandler;
 use winit::dpi::{LogicalSize, PhysicalPosition};
 use winit::event::{ElementState, MouseButton, StartCause, WindowEvent};
@@ -32,7 +32,7 @@ const DOUBLE_CLICK: Duration = Duration::from_millis(400);
 
 /// Opens the window and stays until it is closed.
 pub fn run() -> Result<(), String> {
-    let core = Core::new(ports()?)?;
+    let core = Core::new(parts::ports()?)?;
     let events = EventLoop::new().map_err(|e| format!("no event loop: {e}"))?;
     events.set_control_flow(ControlFlow::Wait);
     let fonts = Rc::new(Fonts::new()?);
@@ -44,10 +44,11 @@ pub fn run() -> Result<(), String> {
         shown: None,
         modifiers: ModifiersState::empty(),
         last_click: None,
+        sliding: None,
         next_tick: Instant::now(),
         ticks: 0,
         frames: 0,
-        stats: Stats::new(),
+        stats: parts::Stats::new(),
         last_tick: Instant::now(),
     };
     let result = events
@@ -55,22 +56,6 @@ pub fn run() -> Result<(), String> {
         .map_err(|e| format!("the event loop stopped: {e}"));
     log_info!("window closed after {} frames drawn", app.frames);
     result
-}
-
-/// The real adapters of every port.
-fn ports() -> Result<Ports, String> {
-    let root = data_folder()?;
-    Ok(Ports {
-        clock: Box::new(SystemClock::new()),
-        time: Box::new(WindowsLocalTime),
-        microphones: Box::new(WasapiMicrophones::new()),
-        capture: Box::new(WasapiCapture::new()),
-        files: Box::new(HoundTakeFiles::new()),
-        exporter: Box::new(HoundExporter::new()),
-        player: Box::new(WasapiPlayer::new()),
-        store: Box::new(JsonProjectStore::new(root)),
-        dialog: Box::new(WindowsSaveDialog::new()),
-    })
 }
 
 struct Shown {
@@ -87,46 +72,13 @@ struct App {
     shown: Option<Shown>,
     modifiers: ModifiersState,
     last_click: Option<Instant>,
+    /// The line of the volume slider while it is being dragged.
+    sliding: Option<Rect>,
     next_tick: Instant,
     ticks: u64,
     frames: u64,
-    stats: Stats,
+    stats: parts::Stats,
     last_tick: Instant,
-}
-
-/// What the frames of the last seconds cost, written to the log while something moves.
-struct Stats {
-    since: Instant,
-    frames: u32,
-    worst: Duration,
-    spent: Duration,
-}
-
-impl Stats {
-    fn new() -> Self {
-        Self {
-            since: Instant::now(),
-            frames: 0,
-            worst: Duration::ZERO,
-            spent: Duration::ZERO,
-        }
-    }
-
-    fn add(&mut self, frame: Duration) {
-        self.frames += 1;
-        self.worst = self.worst.max(frame);
-        self.spent += frame;
-        if self.since.elapsed() >= Duration::from_secs(3) {
-            let secs = self.since.elapsed().as_secs_f32();
-            log_info!(
-                "{:.0} frames per second, {:?} on average and {:?} the worst",
-                self.frames as f32 / secs,
-                self.spent / self.frames.max(1),
-                self.worst
-            );
-            *self = Self::new();
-        }
-    }
 }
 
 fn hwnd(window: &Window) -> Result<isize, String> {
@@ -249,6 +201,10 @@ impl App {
             Some(Target::Do(action)) => self.apply(action),
             Some(Target::Seek { area, total }) => {
                 self.apply(Action::Seek(seek_sample(area, total, x)));
+            }
+            Some(Target::Level { track }) => {
+                self.sliding = Some(track);
+                self.apply(Action::SetMicLevel(slider_level(track, x)));
             }
             Some(Target::ToggleMicList) => {
                 self.ui.mic_list_open = !was_open;
@@ -375,6 +331,11 @@ impl ApplicationHandler for App {
                     self.click(event_loop, x, y);
                 }
             }
+            WindowEvent::MouseInput {
+                state: ElementState::Released,
+                button: MouseButton::Left,
+                ..
+            } => self.sliding = None,
             WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
                 self.key(event_loop, &event);
             }
@@ -392,6 +353,10 @@ impl App {
             .and_then(|(px, py)| self.frame.target_at(px, py).cloned());
         let after = self.frame.target_at(x, y).cloned();
         self.ui.pointer = Some((x, y));
+        if let Some(track) = self.sliding {
+            self.apply(Action::SetMicLevel(slider_level(track, x)));
+            return;
+        }
         if let Some(window) = self.window() {
             let icon = input::resize_edge(window, x, y).map_or_else(
                 || {

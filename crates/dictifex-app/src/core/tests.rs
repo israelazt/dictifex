@@ -274,3 +274,71 @@ fn the_remembered_microphone_is_chosen_and_a_new_choice_is_saved() {
     rig.act(Action::SelectMic("rode".into()));
     assert_eq!(rig.store.settings().mic_id.as_deref(), Some("rode"));
 }
+
+#[test]
+fn the_input_volume_is_read_when_the_record_mode_opens_and_set_on_request() {
+    let mut rig = Rig::new();
+    assert_eq!(rig.core.model().mic_level, Some(0.5));
+    rig.act(Action::SetMicLevel(0.8));
+    assert_eq!(rig.core.model().mic_level, Some(0.8));
+    assert_eq!(rig.level.sets(), vec![("rode".to_string(), 0.8)]);
+    rig.act(Action::SetMicLevel(7.0));
+    assert_eq!(rig.core.model().mic_level, Some(1.0));
+    rig.act(Action::SetMicLevel(f32::NAN));
+    assert_eq!(rig.level.sets().len(), 2);
+}
+
+#[test]
+fn the_input_volume_cannot_be_moved_while_recording() {
+    let mut rig = Rig::new();
+    rig.act(Action::StartRecording);
+    rig.act(Action::SetMicLevel(0.9));
+    assert!(rig.level.sets().is_empty());
+    assert_eq!(rig.core.model().mic_level, Some(0.5));
+}
+
+#[test]
+fn a_slider_moved_in_the_sound_settings_is_followed() {
+    let mut rig = Rig::new();
+    rig.level.move_outside(0.25);
+    rig.advance(500);
+    assert_eq!(rig.core.model().mic_level, Some(0.5));
+    rig.advance(1000);
+    assert_eq!(rig.core.model().mic_level, Some(0.25));
+}
+
+#[test]
+fn a_system_that_does_not_say_the_volume_leaves_no_slider_and_changes_nothing() {
+    let mut rig = Rig::new();
+    rig.level.break_it();
+    rig.advance(1500);
+    assert_eq!(rig.core.model().mic_level, None);
+    rig.act(Action::SetMicLevel(0.9));
+    assert!(rig.level.sets().is_empty());
+}
+
+#[test]
+fn a_quiet_take_says_so_when_it_is_saved_and_a_normal_one_does_not() {
+    let tone = |amplitude: f32| -> Vec<f32> {
+        (0..48_000)
+            .map(|i| amplitude * (i as f32 * 0.1).sin())
+            .collect()
+    };
+    let mut quiet = Rig::new();
+    quiet.act(Action::StartRecording);
+    quiet.speak(&tone(0.03));
+    quiet.act(Action::StopRecording);
+    let text = quiet.core.model().toast.as_ref().unwrap().text.clone();
+    assert!(
+        text.contains("Toma 1 guardada") && text.contains("Nivel bajo"),
+        "{text}"
+    );
+    let mut normal = Rig::new();
+    normal.act(Action::StartRecording);
+    normal.speak(&tone(0.5));
+    normal.act(Action::StopRecording);
+    assert_eq!(
+        normal.core.model().toast.as_ref().unwrap().text,
+        "Toma 1 guardada"
+    );
+}

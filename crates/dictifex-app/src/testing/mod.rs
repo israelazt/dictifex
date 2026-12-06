@@ -10,6 +10,7 @@ use dictifex_domain::ports::Clock;
 mod capture;
 mod exporter;
 mod local_time;
+mod mic_level;
 mod microphones;
 mod player;
 mod rig;
@@ -23,6 +24,7 @@ pub use {
     capture::FakeCapture,
     exporter::FakeExporter,
     local_time::FakeLocalTime,
+    mic_level::FakeMicLevel,
     microphones::FakeMicrophones,
     player::{FakePlayer, PlayerCall},
     rig::{Rig, NOW},
