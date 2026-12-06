@@ -1,0 +1,4 @@
+dictifex.exe
+fexarium.json
+LICENSE
+README.md

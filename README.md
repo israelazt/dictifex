@@ -16,6 +16,7 @@ Antes de cada commit: `powershell -File tools/check.ps1` (formato, clippy sin av
 | Orden | Hace |
 |---|---|
 | `dictifex status [--json]` | Ejemplo: dice que la app funciona y cuánto tardó |
+| `dictifex --version` | Escribe la versión (`dictifex 0.0.1`) |
 | `dictifex help` | La ayuda |
 
 ## Arquitectura

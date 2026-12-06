@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "id": "dictifex",
+  "name": "Dictifex",
+  "description": "Graba tu voz, limpia el ruido y deja el volumen listo para publicar",
+  "descriptions": { "en": "Records your voice, removes the noise and leaves the volume ready to publish" },
+  "version": "0.0.1",
+  "repository": "israelazt/dictifex",
+  "license": "MIT",
+  "targets": {
+    "windows-x86_64": {
+      "asset": "dictifex-{version}-windows-x86_64.zip",
+      "entry": "dictifex.exe",
+      "min_os_build": 19041
+    }
+  },
+  "commands": [ { "name": "dictifex", "path": "dictifex.exe" } ],
+  "shortcuts": [ { "name": "Dictifex", "target": "dictifex.exe" } ],
+  "data_dirs": [ "%LOCALAPPDATA%\\Fexarium\\Dictifex" ],
+  "check": { "args": ["--version"], "expect_prefix": "dictifex " }
+}

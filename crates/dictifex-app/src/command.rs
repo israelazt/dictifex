@@ -10,6 +10,7 @@ use crate::status::StatusService;
 pub enum Command {
     Status { json: bool },
     Help,
+    Version,
 }
 
 /// What the program should write, and whether it went well.
@@ -24,6 +25,7 @@ pub const HELP: &str =
 
 Uso:
   dictifex status [--json]   Comprueba que la app funciona
+  dictifex --version         Escribe la versión
   dictifex help              Esta ayuda
 ";
 
@@ -33,6 +35,10 @@ impl Command {
         let mut args = args.iter().map(AsRef::as_ref);
         match args.next() {
             None | Some("help" | "--help" | "-h") => Ok(Self::Help),
+            Some("--version") => match args.next() {
+                None => Ok(Self::Version),
+                Some(other) => Err(format!("opción desconocida: {other}")),
+            },
             Some("status") => {
                 let mut json = false;
                 for arg in args {
@@ -52,6 +58,10 @@ impl Command {
         match self {
             Self::Help => Output {
                 text: HELP.to_string(),
+                ok: true,
+            },
+            Self::Version => Output {
+                text: concat!("dictifex ", env!("CARGO_PKG_VERSION")).to_string(),
                 ok: true,
             },
             Self::Status { json } => {
@@ -82,6 +92,18 @@ mod tests {
             Command::parse(&["status", "--json"]).unwrap(),
             Command::Status { json: true }
         );
+    }
+
+    #[test]
+    fn version_writes_the_line_the_install_contract_expects() {
+        let service = StatusService::new(FakeClock::ticking(1));
+        assert_eq!(Command::parse(&["--version"]).unwrap(), Command::Version);
+        let out = Command::Version.run(&service);
+        assert!(out.ok);
+        assert_eq!(out.text, format!("dictifex {}", env!("CARGO_PKG_VERSION")));
+        assert!(Command::parse(&["--version", "--json"])
+            .unwrap_err()
+            .contains("--json"));
     }
 
     #[test]
