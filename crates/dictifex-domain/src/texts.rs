@@ -191,6 +191,7 @@ pub mod toast {
     pub const DISCARDED: &str = "Toma descartada";
     pub const TEST_LEVEL: &str = "Habla unos segundos y mira el nivel";
     pub const MIC_LOST: &str = "Micrófono desconectado. La toma se guardó";
+    pub const WRITE_FAILED: &str = "No se pudo seguir grabando. La toma se guardó hasta aquí.";
     pub const TWO_HOURS: &str = "Llevas 2 horas grabando";
     pub const LOW_LEVEL: &str = "Nivel bajo: sube el volumen de entrada";
 

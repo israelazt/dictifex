@@ -19,6 +19,9 @@ struct State {
     calls: Vec<String>,
     flushes: usize,
     trash_fails: bool,
+    /// How many `append` calls the writers got, and the one that fails (counting from 1).
+    appends: usize,
+    append_fails_at: Option<usize>,
 }
 
 #[derive(Clone, Default)]
@@ -73,6 +76,16 @@ impl FakeTakeFiles {
         self.0.lock().unwrap().trash_fails = true;
     }
 
+    /// The `n`-th `append` (counting from 1) fails, as a full disk would.
+    pub fn append_failing_at(&self, n: usize) {
+        self.0.lock().unwrap().append_fails_at = Some(n);
+    }
+
+    /// How many `append` calls the writers got.
+    pub fn appends(&self) -> usize {
+        self.0.lock().unwrap().appends
+    }
+
     /// How many `flush` calls the writers got.
     pub fn flushes(&self) -> usize {
         self.0.lock().unwrap().flushes
@@ -87,6 +100,10 @@ struct FakeWriter {
 impl TakeWriter for FakeWriter {
     fn append(&mut self, samples: &[f32]) -> Result<(), String> {
         let mut state = self.state.lock().unwrap();
+        state.appends += 1;
+        if state.append_fails_at == Some(state.appends) {
+            return Err("no hay espacio en el disco".to_string());
+        }
         state
             .parts
             .entry(part_of(&self.path))

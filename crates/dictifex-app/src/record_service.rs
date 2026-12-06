@@ -3,10 +3,10 @@
 
 use dictifex_domain::events::AppEvent;
 use dictifex_domain::local_date::LocalDateTime;
-use dictifex_domain::log_warn;
 use dictifex_domain::peaks::Peaks;
 use dictifex_domain::ports::{LocalTime, ProjectStore, TakeFiles, TakeWriter};
 use dictifex_domain::project::{take_file, Project};
+use dictifex_domain::{log_error, log_warn};
 
 use crate::capture_service::Drained;
 
@@ -101,14 +101,12 @@ impl RecordService {
                 drained.discontinuities
             );
         }
-        for chunk in &drained.chunks {
-            session.writer.append(chunk)?;
-            session.peaks.append(chunk);
-            session.samples += chunk.len() as u64;
-        }
-        if now_ms.saturating_sub(session.last_flush_ms) >= FLUSH_EVERY_MS {
-            session.writer.flush()?;
-            session.last_flush_ms = now_ms;
+        if let Err(error) = Self::write(session, drained, now_ms) {
+            // The disk failed: what was written is kept, and the recording ends (decision C6).
+            log_error!("no se pudo escribir la grabación: {error}");
+            let saved = self.finish_take(project).ok();
+            events.push(AppEvent::WriteFailed { saved });
+            return Ok(events);
         }
         if session.samples >= self.warn_at_samples && !session.warned_two_hours {
             session.warned_two_hours = true;
@@ -119,6 +117,19 @@ impl RecordService {
             events.push(AppEvent::MicLost { saved: Some(saved) });
         }
         Ok(events)
+    }
+
+    fn write(session: &mut Session, drained: &Drained, now_ms: u64) -> Result<(), String> {
+        for chunk in &drained.chunks {
+            session.writer.append(chunk)?;
+            session.peaks.append(chunk);
+            session.samples += chunk.len() as u64;
+        }
+        if now_ms.saturating_sub(session.last_flush_ms) >= FLUSH_EVERY_MS {
+            session.writer.flush()?;
+            session.last_flush_ms = now_ms;
+        }
+        Ok(())
     }
 
     /// Ends the recording and saves the take.
@@ -224,6 +235,26 @@ mod tests {
         assert!(rig.files.paths().is_empty() && rig.files.parts().is_empty());
         assert!(rig.project.takes.is_empty());
         assert_eq!(rig.project.next_number, 1);
+    }
+
+    #[test]
+    fn a_failure_of_the_disk_saves_what_was_written_and_ends_the_recording() {
+        let mut rig = rig();
+        rig.files.append_failing_at(3);
+        rig.service.start(&rig.project, 0).unwrap();
+        rig.service.feed(&audio(2), 10, &mut rig.project).unwrap();
+        let events = rig.service.feed(&audio(1), 20, &mut rig.project).unwrap();
+        assert_eq!(events, vec![AppEvent::WriteFailed { saved: Some(1) }]);
+        assert!(!rig.service.is_recording());
+        assert_eq!(
+            rig.files
+                .file("Proyecto/Tomas/toma-0001.wav")
+                .unwrap()
+                .len(),
+            960,
+            "what was written before the failure is kept"
+        );
+        assert_eq!(rig.project.takes.len(), 1);
     }
 
     #[test]

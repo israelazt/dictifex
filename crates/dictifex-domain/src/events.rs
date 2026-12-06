@@ -45,6 +45,10 @@ pub enum AppEvent {
     MicLost {
         saved: Option<u32>,
     },
+    /// The disk failed while recording: the take was saved up to there, if it could be.
+    WriteFailed {
+        saved: Option<u32>,
+    },
     /// The recording reached two hours.
     TwoHours,
     TakeDeleted(String),

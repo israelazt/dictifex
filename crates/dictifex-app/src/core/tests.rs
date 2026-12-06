@@ -428,3 +428,29 @@ fn the_player_gets_the_gains_that_make_the_original_and_the_clean_version_equall
     );
     assert!(clean_db.is_finite() && clean_db <= 0.0, "{clean_db}");
 }
+
+#[test]
+fn a_failure_of_the_disk_while_recording_ends_in_edit_with_the_notice_and_no_more_writing() {
+    let mut rig = Rig::new();
+    rig.files.append_failing_at(50);
+    rig.act(Action::StartRecording);
+    for _ in 0..50 {
+        rig.speak(&ten_seconds()[..480]);
+    }
+    let model = rig.core.model();
+    assert_eq!(
+        model.toast.as_ref().unwrap().text,
+        "No se pudo seguir grabando. La toma se guardó hasta aquí."
+    );
+    assert_eq!((model.mode, model.takes.len()), (Mode::Editar, 1));
+    assert!(model.recording.is_none());
+    // Whatever the microphone still gives is not written anywhere.
+    for _ in 0..20 {
+        rig.speak(&ten_seconds()[..480]);
+    }
+    assert_eq!(
+        rig.files.appends(),
+        50,
+        "nothing was written after the failure"
+    );
+}

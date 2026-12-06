@@ -37,7 +37,7 @@ impl Core {
         if self.record.is_recording() {
             match self.record.feed(&drained, now, &mut self.project) {
                 Ok(events) => events.into_iter().for_each(|e| self.handle(e)),
-                Err(error) => log_error!("no se pudo escribir la grabación: {error}"),
+                Err(error) => log_error!("no se pudo guardar la grabación: {error}"),
             }
             self.refresh_recording();
         } else if let Some(why) = drained.lost {
@@ -60,6 +60,13 @@ impl Core {
             AppEvent::MicLost { saved } => {
                 self.toast(toast::MIC_LOST);
                 self.mic_gone();
+                if let Some(n) = saved {
+                    self.finish_recording_view(n);
+                }
+            }
+            AppEvent::WriteFailed { saved } => {
+                self.toast(toast::WRITE_FAILED);
+                self.model.recording = None;
                 if let Some(n) = saved {
                     self.finish_recording_view(n);
                 }
