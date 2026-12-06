@@ -11,6 +11,8 @@ use dictifex_domain::audio::Audio;
 use dictifex_domain::ports::{TakeFiles, TakeWriter};
 use dictifex_domain::wav::{sizes_from_len, BLOCK_ALIGN_24_MONO};
 
+use crate::take_writer::ThreadedWriter;
+
 /// The rate every take is written at.
 const RATE: u32 = 48_000;
 const PART: &str = "part";
@@ -122,11 +124,12 @@ impl TakeFiles for HoundTakeFiles {
         let part = with_suffix(path, ".part");
         let writer = hound::WavWriter::create(&part, wav_spec(RATE))
             .map_err(|e| io_error("no se pudo crear", &part, &e))?;
-        Ok(Box::new(HoundWriter {
+        let plain = HoundWriter {
             writer,
             part,
             target: path.to_path_buf(),
-        }))
+        };
+        Ok(Box::new(ThreadedWriter::new(Box::new(plain))?))
     }
 
     fn read(&self, path: &Path) -> Result<Audio, String> {
@@ -238,6 +241,19 @@ mod tests {
     use super::*;
     use crate::test_folder::TestFolder;
 
+    /// Waits (a little) until the file has at least `len` bytes.
+    fn wait_for_len(path: &Path, len: u64) {
+        let started = std::time::Instant::now();
+        while fs::metadata(path).map_or(0, |m| m.len()) < len {
+            assert!(
+                started.elapsed().as_secs() < 5,
+                "{} never grew",
+                path.display()
+            );
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    }
+
     fn tone(len: usize) -> Vec<f32> {
         (0..len).map(|i| (i as f32 * 0.05).sin() * 0.8).collect()
     }
@@ -271,6 +287,71 @@ mod tests {
         assert!(!with_suffix(&path, ".part").exists());
     }
 
+    /// Records 3 s of a sine in blocks of 480 samples, with a `flush` every 100 blocks, through
+    /// `writer`, and returns the bytes of the finished file.
+    fn recorded_bytes(mut writer: Box<dyn TakeWriter>, path: &Path) -> Vec<u8> {
+        let samples = tone(48_000 * 3);
+        for (n, block) in samples.chunks(480).enumerate() {
+            // The microphone gives a block every 10 ms; here they come at once.
+            while writer.append(block).is_err() {
+                std::thread::sleep(std::time::Duration::from_millis(1));
+            }
+            if n % 100 == 99 {
+                writer.flush().unwrap();
+            }
+        }
+        let done = writer.finish().unwrap();
+        assert_eq!(done, path);
+        fs::read(done).unwrap()
+    }
+
+    #[test]
+    fn the_writer_with_its_own_thread_writes_the_same_bytes_as_writing_in_place() {
+        let folder = TestFolder::new("wav-threaded");
+        let (plain_path, threaded_path) = (
+            folder.path().join("plain.wav"),
+            folder.path().join("threaded.wav"),
+        );
+        let part = with_suffix(&plain_path, ".part");
+        let plain = HoundWriter {
+            writer: hound::WavWriter::create(&part, wav_spec(RATE)).unwrap(),
+            part,
+            target: plain_path.clone(),
+        };
+        let in_place = recorded_bytes(Box::new(plain), &plain_path);
+        let threaded = recorded_bytes(
+            HoundTakeFiles::new().begin(&threaded_path).unwrap(),
+            &threaded_path,
+        );
+        assert_eq!(in_place.len(), 3 * 48_000 * 3 + 68);
+        assert!(in_place == threaded, "the two files differ");
+    }
+
+    /// `cargo test --release -p dictifex-platform ten_minutes -- --ignored --nocapture`
+    #[test]
+    #[ignore = "a measure, not a test"]
+    fn ten_minutes_are_closed_in_how_long() {
+        let folder = TestFolder::new("wav-ten-minutes");
+        let mut writer = HoundTakeFiles::new()
+            .begin(&folder.path().join("long.wav"))
+            .unwrap();
+        let block = tone(480);
+        let started = std::time::Instant::now();
+        for n in 0..60_000 {
+            // Packets come every 10 ms; here they come at once, so the queue is waited for.
+            while writer.append(&block).is_err() {
+                std::thread::sleep(std::time::Duration::from_millis(1));
+            }
+            if n % 100 == 99 {
+                let _ = writer.flush();
+            }
+        }
+        let queued = started.elapsed();
+        let closing = std::time::Instant::now();
+        writer.finish().unwrap();
+        println!("queued in {queued:?}, finish took {:?}", closing.elapsed());
+    }
+
     #[test]
     fn the_conversion_to_24_bits_is_rounded_and_limited() {
         assert_eq!(to_i24(0.0), 0);
@@ -290,10 +371,13 @@ mod tests {
         let mut writer = files.begin(&path).unwrap();
         writer.append(&samples[..6000]).unwrap();
         writer.flush().unwrap();
+        let part = with_suffix(&path, ".part");
+        // The thread of the writer has the flush done when the header and 6000 samples are there.
+        wait_for_len(&part, 68 + 6000 * 3);
         writer.append(&samples[6000..]).unwrap();
         // The program dies here: the buffered tail never reaches the disk, the header is old.
         std::mem::forget(writer);
-        let part = with_suffix(&path, ".part");
+        std::thread::sleep(std::time::Duration::from_millis(100));
         let on_disk = fs::metadata(&part).unwrap().len();
         // Cut a sample in half, as a power cut can.
         OpenOptions::new()

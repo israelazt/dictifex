@@ -19,6 +19,7 @@ mod render;
 mod save_dialog;
 mod store;
 mod take_files;
+mod take_writer;
 #[cfg(test)]
 mod test_folder;
 
