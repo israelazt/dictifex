@@ -64,7 +64,11 @@ fn each_crate_depends_only_on_what_the_layers_allow() {
     // domain <- platform, app <- the binary. A new one is added here with a reason.
     let allowed: [(&str, &[&str]); 5] = [
         ("dictifex-domain", &["serde", "serde_json"]),
-        ("dictifex-platform", &["dictifex-domain", "windows"]),
+        // platform: `hound` reads and writes WAV, `serde_json` the project and the settings (D14 bis).
+        (
+            "dictifex-platform",
+            &["dictifex-domain", "windows", "hound", "serde_json"],
+        ),
         ("dictifex-dsp", &["rustfft", "ebur128"]),
         ("dictifex-app", &["dictifex-domain", "dictifex-dsp"]),
         (

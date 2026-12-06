@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use dictifex_domain::choices::{NoiseChoice, VolumeChoice};
 use dictifex_domain::ports::Clock;
 
+use crate::console::Console;
 use crate::status::StatusService;
 
 /// What the command line asks for.
@@ -89,6 +90,32 @@ impl Command {
             }
             Some(other) => Err(format!("orden desconocida: {other}")),
         }
+    }
+
+    /// Runs the four commands that need the audio adapters against the console; `None` for the rest.
+    pub fn run_audio(self, console: &mut Console) -> Option<Output> {
+        match self {
+            Self::Devices => Some(console.devices()),
+            Self::Record { file, seconds, mic } => {
+                Some(console.record(&file, seconds, mic.as_deref()))
+            }
+            Self::Measure { file } => Some(console.measure(&file)),
+            Self::Process {
+                input,
+                output,
+                noise,
+                volume,
+            } => Some(console.process(&input, &output, noise, volume)),
+            _ => None,
+        }
+    }
+
+    /// Whether `run_audio` handles it.
+    pub fn needs_audio(&self) -> bool {
+        matches!(
+            self,
+            Self::Devices | Self::Record { .. } | Self::Measure { .. } | Self::Process { .. }
+        )
     }
 
     /// Runs it against the services.

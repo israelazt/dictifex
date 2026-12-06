@@ -4,8 +4,12 @@
 
 #[cfg(windows)]
 fn main() {
+    use dictifex_app::console::Console;
     use dictifex_app::{Command, StatusService};
-    use dictifex_platform::{install_stderr_log, SystemClock};
+    use dictifex_platform::{
+        install_stderr_log, HoundExporter, HoundTakeFiles, SystemClock, WasapiCapture,
+        WasapiMicrophones,
+    };
 
     install_stderr_log();
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -16,6 +20,20 @@ fn main() {
             std::process::exit(2);
         }
     };
+    if command.needs_audio() {
+        let mut console = Console::new(
+            Box::new(WasapiMicrophones::new()),
+            Box::new(WasapiCapture::new()),
+            Box::new(HoundTakeFiles::new()),
+            Box::new(HoundExporter::new()),
+            Box::new(SystemClock::new()),
+        );
+        if let Some(output) = command.run_audio(&mut console) {
+            println!("{}", output.text);
+            std::process::exit(if output.ok { 0 } else { 1 });
+        }
+        return;
+    }
     let status = StatusService::new(SystemClock::new());
     let output = command.run(&status);
     println!("{}", output.text);

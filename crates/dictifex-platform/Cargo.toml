@@ -11,6 +11,8 @@ workspace = true
 # in #[cfg(windows)] modules; decoding of what the system returns is portable.
 [dependencies]
 dictifex-domain = { path = "../dictifex-domain" }
+hound.workspace = true
+serde_json.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 windows = { workspace = true, features = [
@@ -24,5 +26,6 @@ windows = { workspace = true, features = [
     "Win32_System_Com_StructuredStorage",
     "Win32_System_Threading",
     "Win32_System_Variant",
+    "Win32_UI_Shell",
     "Win32_UI_Shell_PropertiesSystem",
 ] }

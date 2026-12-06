@@ -5,7 +5,7 @@ use std::io::Write;
 
 use dictifex_domain::log::{set_sink, Level, LogSink};
 
-struct Stderr;
+pub(crate) struct Stderr;
 
 impl LogSink for Stderr {
     fn write(&self, level: Level, message: &str) {
