@@ -56,18 +56,25 @@ pub fn meter_status(recent_max_db: f32) -> MeterStatus {
 }
 
 /// The meter: it gets the peak of each block of audio and says what is lit.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct Meter {
     level_db: f32,
     at_ms: u64,
     recent: VecDeque<(u64, f32)>,
 }
 
+impl Default for Meter {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Meter {
     pub fn new() -> Self {
         Self {
             level_db: f32::NEG_INFINITY,
-            ..Self::default()
+            at_ms: 0,
+            recent: VecDeque::new(),
         }
     }
 

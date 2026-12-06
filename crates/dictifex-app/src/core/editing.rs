@@ -1,0 +1,193 @@
+//! The edit mode: opening a take, the two cards, listening and exporting.
+
+use std::sync::Arc;
+
+use dictifex_domain::choices::{NoiseChoice, VolumeChoice};
+use dictifex_domain::events::CleanResult;
+use dictifex_domain::local_date::recorded_phrase;
+use dictifex_domain::log_warn;
+use dictifex_domain::model::OpenView;
+use dictifex_domain::modes::{Listen, Mode};
+use dictifex_domain::ports::LocalTime as _;
+use dictifex_domain::texts::edit;
+use dictifex_domain::timecode;
+
+use super::Core;
+use crate::process_service::ProcessSettings;
+
+impl Core {
+    /// Opens take `id` in the edit mode and starts computing its clean version.
+    pub(super) fn open_take(&mut self, id: u32) {
+        if self.record.is_recording() {
+            return;
+        }
+        let open = match self.takes.open(&self.project, id) {
+            Ok(open) => open,
+            Err(error) => {
+                log_warn!("no se pudo abrir la toma {id}: {error}");
+                return;
+            }
+        };
+        let Some(take) = self.project.take(id).cloned() else {
+            return;
+        };
+        self.capture.close();
+        self.clean = None;
+        self.export_when_ready = false;
+        if let Err(error) =
+            self.playback
+                .load(open.audio.rate, Arc::clone(&open.audio.samples), None)
+        {
+            log_warn!("no se pudo preparar la reproducción: {error}");
+        }
+        self.process.open(open.audio.clone());
+        let when = recorded_phrase(self.time.now(), take.recorded_at);
+        self.model.open = Some(OpenView {
+            id,
+            name: take.name.clone(),
+            subtitle: edit::subtitle(
+                &timecode::short(take.duration_samples, open.audio.rate),
+                &when,
+            ),
+            duration_samples: take.duration_samples,
+            rate: open.audio.rate,
+            peaks: Arc::new(open.peaks),
+            clean_peaks: None,
+        });
+        self.model.mode = Mode::Editar;
+        self.model.listen = Listen::Limpio;
+        self.model.playing = false;
+        self.model.position = 0;
+        self.model.processing = None;
+        self.model.too_quiet = false;
+        self.model.noise_range = self.process.noise_range();
+        self.model.noise_available = self.process.noise_available();
+        self.sync_choices(take.noise, take.volume);
+        let now = self.now_ms();
+        self.process.request_now(self.process_settings(), now);
+        self.refresh_takes();
+    }
+
+    fn sync_choices(&mut self, noise: NoiseChoice, volume: VolumeChoice) {
+        let settings = self.process.effective(ProcessSettings { noise, volume });
+        self.model.noise = settings.noise;
+        self.model.volume = settings.volume;
+    }
+
+    fn process_settings(&self) -> ProcessSettings {
+        ProcessSettings {
+            noise: self.model.noise,
+            volume: self.model.volume,
+        }
+    }
+
+    pub(super) fn set_noise(&mut self, choice: NoiseChoice) {
+        let Some(id) = self.model.open.as_ref().map(|o| o.id) else {
+            return;
+        };
+        if choice.removes_noise() && !self.model.noise_available {
+            return;
+        }
+        if let Some(take) = self.project.take_mut(id) {
+            take.noise = choice;
+        }
+        self.save_project();
+        self.model.noise = choice;
+        self.recalculate();
+    }
+
+    pub(super) fn set_volume(&mut self, choice: VolumeChoice) {
+        let Some(id) = self.model.open.as_ref().map(|o| o.id) else {
+            return;
+        };
+        if let Some(take) = self.project.take_mut(id) {
+            take.volume = choice;
+        }
+        self.save_project();
+        self.model.volume = choice;
+        self.recalculate();
+    }
+
+    fn recalculate(&mut self) {
+        let now = self.now_ms();
+        self.process.request(self.process_settings(), now);
+    }
+
+    pub(super) fn set_listen(&mut self, listen: Listen) {
+        self.model.listen = listen;
+        self.playback.listen(listen);
+    }
+
+    pub(super) fn toggle_play(&mut self) {
+        if self.model.open.is_none() {
+            return;
+        }
+        if let Err(error) = self.playback.toggle() {
+            log_warn!("no se pudo reproducir: {error}");
+        }
+        self.model.playing = self.playback.is_playing();
+    }
+
+    pub(super) fn seek(&mut self, sample: usize) {
+        if self.model.open.is_none() {
+            return;
+        }
+        if let Err(error) = self.playback.seek(sample) {
+            log_warn!("no se pudo mover el cabezal: {error}");
+        }
+        self.model.position = self.playback.position();
+    }
+
+    /// The playback stops (leaving a mode or a take).
+    pub(super) fn playback_stop(&mut self) {
+        if self.playback.is_playing() {
+            let _ = self.playback.toggle();
+        }
+        self.model.playing = false;
+    }
+
+    /// The clean version arrived: it is drawn and heard, and a waiting export goes on.
+    pub(super) fn clean_ready(&mut self, result: CleanResult) {
+        self.model.processing = None;
+        self.model.too_quiet = result.gain_capped;
+        if let Some(open) = self.model.open.as_mut() {
+            open.clean_peaks = Some(Arc::clone(&result.peaks));
+        }
+        if let Err(error) = self.playback.set_clean(Arc::clone(&result.samples)) {
+            log_warn!("no se pudo cambiar a la versión limpia: {error}");
+        }
+        self.clean = Some(result);
+        if self.export_when_ready {
+            self.export_when_ready = false;
+            self.export_now();
+        }
+    }
+
+    /// "Exportar": waits for the calculation if it is still running (D16).
+    pub(super) fn export(&mut self) {
+        if self.model.open.is_none() {
+            return;
+        }
+        if self.process.is_busy() || self.clean.is_none() {
+            self.export_when_ready = true;
+        } else {
+            self.export_now();
+        }
+    }
+
+    fn export_now(&mut self) {
+        let (Some(id), Some(clean)) = (self.model.open.as_ref().map(|o| o.id), self.clean.as_ref())
+        else {
+            return;
+        };
+        let samples = Arc::clone(&clean.samples);
+        let volume = self.model.volume;
+        match self
+            .export
+            .export(&mut self.project, &mut self.settings, id, samples, volume)
+        {
+            Ok(events) => events.into_iter().for_each(|e| self.handle(e)),
+            Err(error) => log_warn!("no se pudo exportar: {error}"),
+        }
+    }
+}

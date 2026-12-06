@@ -9,6 +9,7 @@ use std::sync::Arc;
 use dictifex_domain::audio::{Audio, SampleRange};
 use dictifex_domain::choices::{NoiseChoice, VolumeChoice};
 use dictifex_domain::events::{AppEvent, CleanResult};
+use dictifex_domain::peaks::Peaks;
 use dictifex_domain::{log_error, log_warn};
 use dictifex_dsp::chain::{self, ChainOutput, ChainSettings};
 use dictifex_dsp::noise_level::NoiseLevel;
@@ -237,6 +238,7 @@ impl ProcessService {
 
 fn clean_result(output: ChainOutput) -> CleanResult {
     CleanResult {
+        peaks: Arc::new(Peaks::build(&output.samples)),
         samples: output.samples.into(),
         lufs_before: output.before.integrated_lufs,
         lufs_after: output.after.integrated_lufs,

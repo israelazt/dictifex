@@ -6,10 +6,12 @@
 
 pub mod capture_service;
 pub mod command;
+pub mod core;
 pub mod export_service;
 pub mod playback_service;
 pub mod process_service;
 pub mod record_service;
+pub mod shared;
 pub mod status;
 pub mod takes_service;
 #[cfg(test)]

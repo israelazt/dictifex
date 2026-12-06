@@ -4,6 +4,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod action;
 pub mod audio;
 pub mod choices;
 pub mod events;
@@ -11,6 +12,7 @@ pub mod example;
 pub mod local_date;
 pub mod log;
 pub mod meter;
+pub mod model;
 pub mod modes;
 pub mod peaks;
 pub mod ports;

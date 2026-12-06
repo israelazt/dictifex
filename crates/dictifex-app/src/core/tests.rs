@@ -1,0 +1,276 @@
+use std::path::PathBuf;
+
+use crate::testing::{signals, FakeStore, FakeTakeFiles, PlayerCall, Rig, NOW};
+use dictifex_domain::action::Action;
+use dictifex_domain::choices::{NoiseChoice, VolumeChoice};
+use dictifex_domain::modes::{Listen, Mode};
+use dictifex_domain::ports::CaptureEvent;
+use dictifex_domain::project::Project;
+use dictifex_domain::take::TakeStatus;
+
+/// 10 s of a take: 2 s of quiet noise, then 8 s of a "voice".
+fn ten_seconds() -> Vec<f32> {
+    let mut audio = signals::noise(3, 0.0017, 48_000 * 2);
+    audio.extend(signals::voice(48_000 * 8));
+    audio
+}
+
+/// A project with `n` takes whose files hold 3 s each, the last recorded the latest.
+fn project_with_takes(n: u32) -> (FakeStore, FakeTakeFiles) {
+    let files = FakeTakeFiles::default();
+    let mut project = Project::default();
+    for i in 0..n {
+        let at = dictifex_domain::local_date::LocalDateTime {
+            hour: 8 + i as u8,
+            ..NOW
+        };
+        let take = project.new_take(at, 144_000);
+        files.add_file(
+            &format!("Proyecto/Tomas/{}", take.file),
+            ten_seconds()[..144_000].to_vec(),
+        );
+    }
+    (FakeStore::with_project(project), files)
+}
+
+/// Opens without takes and records 10 s with a silence at the start.
+fn record_the_first_take(rig: &mut Rig) {
+    assert_eq!(rig.core.model().mode, Mode::Grabar);
+    assert_eq!(rig.core.model().next_number, 1);
+    assert!(rig.capture.is_open());
+    rig.act(Action::StartRecording);
+    rig.speak(&ten_seconds());
+    assert_eq!(
+        rig.core.model().recording.as_ref().unwrap().elapsed_samples,
+        480_000
+    );
+    rig.act(Action::StopRecording);
+}
+
+/// The edit mode on "Toma 1", with a noise sample from 0:00 to about 0:02.
+fn check_the_edit_mode(rig: &Rig) {
+    let model = rig.core.model();
+    assert_eq!(model.mode, Mode::Editar);
+    assert_eq!(model.toast.as_ref().unwrap().text, "Toma 1 guardada");
+    assert_eq!(model.open.as_ref().unwrap().name, "Toma 1");
+    assert_eq!(
+        model.open.as_ref().unwrap().subtitle,
+        "0:10, grabada hoy a las 10:24"
+    );
+    let range = model.noise_range.expect("the take has a silence");
+    assert_eq!(range.start, 0);
+    assert!((90_000..=96_000).contains(&range.end), "{range:?}");
+    assert_eq!(
+        (model.noise, model.volume),
+        (NoiseChoice::Medio, VolumeChoice::VozEnOff)
+    );
+    assert!(!rig.capture.is_open());
+}
+
+/// Listens, switches to Original and back to Limpio.
+fn listen_and_switch(rig: &mut Rig) {
+    rig.wait_for_clean();
+    rig.act(Action::TogglePlay);
+    assert!(rig.core.model().playing);
+    rig.act(Action::SetListen(Listen::Original));
+    rig.act(Action::SetListen(Listen::Limpio));
+    let switches: Vec<_> = rig
+        .player
+        .calls()
+        .into_iter()
+        .filter(|c| matches!(c, PlayerCall::Switch(_)))
+        .collect();
+    assert_eq!(
+        switches,
+        vec![
+            PlayerCall::Switch(Listen::Original),
+            PlayerCall::Switch(Listen::Limpio)
+        ]
+    );
+}
+
+/// Exports and checks the notice, the file and the status of the take.
+fn export_and_check(rig: &mut Rig) {
+    rig.dialog
+        .answer(Some(PathBuf::from("C:/Audio/Toma 1.wav")));
+    rig.act(Action::Export);
+    assert_eq!(
+        rig.core.model().toast.as_ref().unwrap().text,
+        "Exportado: Toma 1.wav"
+    );
+    assert_eq!(
+        rig.exporter.written(),
+        vec![(PathBuf::from("C:/Audio/Toma 1.wav"), 480_000)]
+    );
+    let take = rig.store.project().takes[0].clone();
+    assert_eq!(
+        Project::status(&take, None).text(),
+        "Limpia, \u{2212}16 LUFS"
+    );
+    // The original is written once, when it is recorded, and never again.
+    let writes = rig
+        .files
+        .calls()
+        .iter()
+        .filter(|c| c.starts_with("begin"))
+        .count();
+    assert_eq!(writes, 1);
+}
+
+#[test]
+fn the_manual_test_of_the_plan_runs_against_the_fakes() {
+    let mut rig = Rig::new();
+    record_the_first_take(&mut rig);
+    check_the_edit_mode(&rig);
+    listen_and_switch(&mut rig);
+    export_and_check(&mut rig);
+}
+
+#[test]
+fn with_takes_the_app_opens_edit_mode_on_the_latest() {
+    let (store, files) = project_with_takes(3);
+    let rig = Rig::with(store, files);
+    let model = rig.core.model();
+    assert_eq!(model.mode, Mode::Editar);
+    assert_eq!(model.open.as_ref().unwrap().id, 3);
+    assert_eq!(model.takes.len(), 3);
+    assert_eq!(model.takes[2].status, TakeStatus::Editing);
+    assert_eq!(model.takes[0].status, TakeStatus::Unprocessed);
+}
+
+#[test]
+fn discarding_leaves_no_take_and_keeps_the_number() {
+    let mut rig = Rig::new();
+    rig.act(Action::StartRecording);
+    rig.speak(&ten_seconds()[..48_000]);
+    rig.act(Action::DiscardRecording);
+    let model = rig.core.model();
+    assert_eq!(
+        (model.mode, model.next_number, model.takes.len()),
+        (Mode::Grabar, 1, 0)
+    );
+    assert_eq!(model.toast.as_ref().unwrap().text, "Toma descartada");
+    assert!(model.recording.is_none() && rig.files.paths().is_empty());
+}
+
+#[test]
+fn a_microphone_lost_while_recording_saves_the_take_and_says_so() {
+    let mut rig = Rig::new();
+    rig.act(Action::StartRecording);
+    rig.speak(&ten_seconds()[..96_000]);
+    rig.capture.push(CaptureEvent::Lost("desconectado".into()));
+    rig.advance(10);
+    let model = rig.core.model();
+    assert_eq!(
+        model.toast.as_ref().unwrap().text,
+        "Micrófono desconectado. La toma se guardó"
+    );
+    assert_eq!(
+        (model.mode, model.takes.len(), model.mic.clone()),
+        (Mode::Editar, 1, None)
+    );
+}
+
+#[test]
+fn notices_go_away_after_2_4_seconds() {
+    let mut rig = Rig::new();
+    rig.act(Action::TestLevel);
+    assert_eq!(
+        rig.core.model().toast.as_ref().unwrap().text,
+        "Habla unos segundos y mira el nivel"
+    );
+    rig.advance(2300);
+    assert!(rig.core.model().toast.is_some());
+    rig.advance(200);
+    assert!(rig.core.model().toast.is_none());
+}
+
+#[test]
+fn renaming_follows_the_rules_and_the_open_take_changes_its_name() {
+    let (store, files) = project_with_takes(2);
+    let mut rig = Rig::with(store, files);
+    rig.act(Action::StartRename(1));
+    rig.act(Action::CommitRename("toma 2".into()));
+    assert_eq!(
+        rig.core.model().renaming.as_ref().unwrap().error.as_deref(),
+        Some("Ya hay una toma con ese nombre")
+    );
+    rig.act(Action::CommitRename("Intro".into()));
+    assert!(rig.core.model().renaming.is_none());
+    assert_eq!(rig.core.model().takes[0].name, "Intro");
+    rig.act(Action::StartRename(2));
+    rig.act(Action::CommitRename("Final".into()));
+    assert_eq!(rig.core.model().open.as_ref().unwrap().name, "Final");
+    assert!(rig
+        .files
+        .calls()
+        .iter()
+        .all(|c| c.starts_with("read") || c.starts_with("recover")));
+}
+
+#[test]
+fn deleting_asks_first_moves_the_file_and_opens_the_next_take() {
+    let (store, files) = project_with_takes(2);
+    let mut rig = Rig::with(store, files);
+    rig.act(Action::AskDelete(2));
+    assert_eq!(rig.core.model().confirm_delete, Some(2));
+    rig.act(Action::CancelDelete);
+    assert_eq!(rig.core.model().takes.len(), 2);
+    rig.act(Action::AskDelete(2));
+    rig.act(Action::ConfirmDelete);
+    let model = rig.core.model();
+    assert_eq!(model.takes.len(), 1);
+    assert_eq!(model.open.as_ref().unwrap().id, 1);
+    assert_eq!(model.toast.as_ref().unwrap().text, "Toma 2 borrada");
+    assert!(rig.files.file("Proyecto/Papelera/toma-0002.wav").is_some());
+    rig.act(Action::AskDelete(1));
+    rig.act(Action::ConfirmDelete);
+    assert_eq!(rig.core.model().mode, Mode::Grabar);
+    assert_eq!(rig.core.model().next_number, 3);
+}
+
+#[test]
+fn the_panel_state_is_remembered() {
+    let mut rig = Rig::new();
+    assert!(rig.core.model().panel_open);
+    rig.act(Action::TogglePanel);
+    assert!(!rig.core.model().panel_open);
+    assert!(!rig.store.settings().panel_open);
+}
+
+#[test]
+fn changing_the_options_waits_150_ms_and_exporting_waits_for_the_result() {
+    let (store, files) = project_with_takes(1);
+    let mut rig = Rig::with(store, files);
+    rig.wait_for_clean();
+    rig.act(Action::SetNoise(NoiseChoice::Fuerte));
+    rig.act(Action::SetVolume(VolumeChoice::Video));
+    assert_eq!(rig.store.project().takes[0].volume, VolumeChoice::Video);
+    rig.dialog.answer(Some(PathBuf::from("C:/Audio/a.wav")));
+    rig.act(Action::Export);
+    assert!(
+        rig.exporter.written().is_empty(),
+        "it waits for the new calculation"
+    );
+    rig.advance(150);
+    let started = std::time::Instant::now();
+    while rig.exporter.written().is_empty() && started.elapsed().as_secs() < 60 {
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        rig.advance(1);
+    }
+    assert_eq!(rig.exporter.written().len(), 1);
+    assert_eq!(
+        rig.store.project().takes[0].last_export.unwrap().volume,
+        VolumeChoice::Video
+    );
+}
+
+#[test]
+fn the_remembered_microphone_is_chosen_and_a_new_choice_is_saved() {
+    let mut rig = Rig::new();
+    assert_eq!(rig.core.model().mic.as_deref(), Some("rode"));
+    rig.act(Action::SelectMic("nope".into()));
+    assert_eq!(rig.store.settings().mic_id, None);
+    rig.act(Action::SelectMic("rode".into()));
+    assert_eq!(rig.store.settings().mic_id.as_deref(), Some("rode"));
+}

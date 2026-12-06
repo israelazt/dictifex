@@ -2,11 +2,15 @@
 
 use std::sync::Arc;
 
+use crate::peaks::Peaks;
+
 /// The result of the signal chain for a take, as the interface and the player need it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CleanResult {
     /// The clean audio, as long as the original.
     pub samples: Arc<[f32]>,
+    /// The peaks of the clean audio, built where it was computed.
+    pub peaks: Arc<Peaks>,
     /// The loudness of the original and of the clean audio, in LUFS.
     pub lufs_before: f32,
     pub lufs_after: f32,

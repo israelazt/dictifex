@@ -1,0 +1,32 @@
+//! Everything the interface can ask for. The window turns clicks and keys into these; the
+//! core does what each one says (decisions live there, not in the window).
+
+use crate::choices::{NoiseChoice, VolumeChoice};
+use crate::modes::{Listen, Mode};
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Action {
+    SetMode(Mode),
+    StartRecording,
+    StopRecording,
+    DiscardRecording,
+    /// "Probar nivel": only tells the user what to do; the meter is always on.
+    TestLevel,
+    SelectMic(String),
+    OpenTake(u32),
+    SetNoise(NoiseChoice),
+    SetVolume(VolumeChoice),
+    SetListen(Listen),
+    TogglePlay,
+    Seek(usize),
+    Export,
+    TogglePanel,
+    StartRename(u32),
+    CommitRename(String),
+    CancelRename,
+    AskDelete(u32),
+    ConfirmDelete,
+    CancelDelete,
+    /// Time passes: the window sends it on a timer while something moves.
+    Tick,
+}
