@@ -248,3 +248,27 @@ fn the_echo_card_offers_its_four_choices_even_without_a_noise_sample() {
     // The one that is chosen is not offered again.
     assert!(!found.contains(&Action::SetEcho(EchoChoice::No)));
 }
+
+#[test]
+fn the_character_card_offers_the_profiles_that_are_not_chosen() {
+    use dictifex_domain::choices::CharacterChoice;
+    let found = actions(&frame(&editing(), &UiState::default()));
+    assert!(found.contains(&Action::SetCharacter(CharacterChoice::Calida)));
+    assert!(found.contains(&Action::SetCharacter(CharacterChoice::Radio)));
+    assert!(!found.contains(&Action::SetCharacter(CharacterChoice::Natural)));
+}
+
+#[test]
+fn a_low_window_still_offers_every_card() {
+    use dictifex_domain::choices::{CharacterChoice, EchoChoice};
+    let cx = Ctx {
+        size: (1440, 700),
+        scale: 1.0,
+        palette: &DARK,
+        measure: &Ruler,
+        ui: &UiState::default(),
+    };
+    let found = actions(&view(&editing(), &cx));
+    assert!(found.contains(&Action::SetEcho(EchoChoice::Medio)));
+    assert!(found.contains(&Action::SetCharacter(CharacterChoice::Radio)));
+}

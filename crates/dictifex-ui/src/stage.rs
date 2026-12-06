@@ -318,16 +318,24 @@ fn draw_edit(p: &mut Painter<'_>, model: &Model, l: &Layout) {
     };
     titles(p, l, &open.name, &open.subtitle);
     listen_group(p, model, l);
-    let card_h = p.rem(tokens::CARD_H) - p.rem(0.25);
     let gap = p.rem(1.0);
+    // The cards keep their air while the wave still has room; a low window makes them compact.
+    let room = l.limit - l.wave_y - 4 * gap - p.rem(tokens::WAVE_ROOMY_H);
+    let card_h = if room >= 4 * p.rem(tokens::CARD_H) {
+        p.rem(tokens::CARD_H) - p.rem(0.25)
+    } else {
+        p.rem(tokens::CARD_COMPACT_H)
+    };
     let volume = Rect::new(l.x0, l.limit - card_h, l.x1 - l.x0, card_h);
-    let echo = Rect::new(l.x0, volume.y - gap - card_h, volume.w, card_h);
+    let character = Rect::new(l.x0, volume.y - gap - card_h, volume.w, card_h);
+    let echo = Rect::new(l.x0, character.y - gap - card_h, volume.w, card_h);
     let noise = Rect::new(l.x0, echo.y - gap - card_h, volume.w, card_h);
     let wave_h = (noise.y - gap - l.wave_y).max(p.rem(tokens::WAVE_MIN_H));
     let card = Rect::new(l.x0, l.wave_y, volume.w, wave_h);
     wave::draw(p, card, &edit_wave(p, model, open, card));
     cards::draw_noise(p, model, noise);
     cards::draw_echo(p, model, echo);
+    cards::draw_character(p, model, character);
     cards::draw_volume(p, model, volume);
 }
 

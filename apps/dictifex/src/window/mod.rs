@@ -267,7 +267,7 @@ impl ApplicationHandler for App {
         }
         let attributes = Window::default_attributes()
             .with_title("Dictifex")
-            .with_inner_size(LogicalSize::new(1440.0, 810.0))
+            .with_inner_size(LogicalSize::new(1440.0, 900.0))
             .with_min_inner_size(LogicalSize::new(960.0, 600.0))
             .with_decorations(false)
             .with_undecorated_shadow(true)

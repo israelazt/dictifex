@@ -1,7 +1,8 @@
-//! The three tool cards of the edit mode: "Quitar ruido", "Quitar eco" and "Volumen".
+//! The four tool cards of the edit mode: "Quitar ruido", "Quitar eco", "Carácter de voz" and
+//! "Volumen".
 
 use dictifex_domain::action::Action;
-use dictifex_domain::choices::{EchoChoice, NoiseChoice, VolumeChoice};
+use dictifex_domain::choices::{CharacterChoice, EchoChoice, NoiseChoice, VolumeChoice};
 use dictifex_domain::draw::{Align, Rect, Rgb};
 use dictifex_domain::model::Model;
 use dictifex_domain::texts::edit;
@@ -72,7 +73,7 @@ pub(crate) fn draw_noise(p: &mut Painter<'_>, model: &Model, card: Rect) {
             action: Action::SetNoise(choice),
         })
         .collect();
-    option_group(p, card.right() - pad, card.y + p.rem(1.0), None, choices);
+    option_group(p, card.right() - pad, top(p, card), None, choices);
     let (text, color) = noise_explanation(p, model);
     explanation(p, card, &text, color);
 }
@@ -91,7 +92,7 @@ pub(crate) fn draw_echo(p: &mut Painter<'_>, model: &Model, card: Rect) {
             action: Action::SetEcho(choice),
         })
         .collect();
-    option_group(p, card.right() - pad, card.y + p.rem(1.0), None, choices);
+    option_group(p, card.right() - pad, top(p, card), None, choices);
     let text = if model.echo.removes_echo() {
         edit::ECHO_EXPLAINED
     } else {
@@ -115,6 +116,24 @@ fn noise_explanation(p: &Painter<'_>, model: &Model) -> (String, Rgb) {
     (edit::noise_explained(&interval), pal.texto_sec)
 }
 
+pub(crate) fn draw_character(p: &mut Painter<'_>, model: &Model, card: Rect) {
+    let pal = p.pal();
+    p.fill(card, pal.panel);
+    let pad = p.rem(2.0);
+    heading(p, card, edit::CHARACTER);
+    let choices = CharacterChoice::ALL
+        .into_iter()
+        .map(|choice| Choice {
+            label: choice.label(),
+            selected: model.character == choice,
+            enabled: true,
+            action: Action::SetCharacter(choice),
+        })
+        .collect();
+    option_group(p, card.right() - pad, top(p, card), None, choices);
+    explanation(p, card, model.character.explanation(), pal.texto_sec);
+}
+
 pub(crate) fn draw_volume(p: &mut Painter<'_>, model: &Model, card: Rect) {
     let pal = p.pal();
     p.fill(card, pal.panel);
@@ -129,15 +148,30 @@ pub(crate) fn draw_volume(p: &mut Painter<'_>, model: &Model, card: Rect) {
             action: Action::SetVolume(choice),
         })
         .collect();
-    option_group(p, card.right() - pad, card.y + p.rem(1.0), None, choices);
+    option_group(p, card.right() - pad, top(p, card), None, choices);
     explanation(p, card, model.volume.explanation(), pal.texto_sec);
+}
+
+/// A card that is short (the window is low) uses less air above and between its lines.
+fn compact(p: &Painter<'_>, card: Rect) -> bool {
+    card.h < p.rem(6.5)
+}
+
+/// Where the first line of a card starts.
+fn top(p: &Painter<'_>, card: Rect) -> i32 {
+    card.y
+        + if compact(p, card) {
+            p.rem(0.5)
+        } else {
+            p.rem(1.0)
+        }
 }
 
 fn heading(p: &mut Painter<'_>, card: Rect, text: &str) {
     let pal = p.pal();
     let area = Rect::new(
         card.x + p.rem(2.0),
-        card.y + p.rem(1.0),
+        top(p, card),
         card.w / 2,
         p.rem(tokens::CONTROL_H),
     );
@@ -146,7 +180,8 @@ fn heading(p: &mut Painter<'_>, card: Rect, text: &str) {
 
 fn explanation(p: &mut Painter<'_>, card: Rect, text: &str, color: Rgb) {
     let pad = p.rem(2.0);
-    let y = card.y + p.rem(1.0) + p.rem(tokens::CONTROL_H) + p.rem(0.25);
+    let y =
+        top(p, card) + p.rem(tokens::CONTROL_H) + if compact(p, card) { 0 } else { p.rem(0.25) };
     let area = Rect::new(
         card.x + pad,
         y,

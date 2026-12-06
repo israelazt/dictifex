@@ -90,6 +90,10 @@ pub const METER_SEG_H: f32 = 2.0;
 pub const LEVEL_ROW_H: f32 = 3.0;
 pub const TOAST_TOP: f32 = 6.0;
 pub const CARD_H: f32 = 7.0;
+/// The height of a card when the window is low.
+pub const CARD_COMPACT_H: f32 = 5.5;
+/// The height of the wave that the cards leave before they go compact.
+pub const WAVE_ROOMY_H: f32 = 12.0;
 pub const ROW_H: f32 = 5.25;
 pub const WINDOW_BTN_W: f32 = 3.5;
 
