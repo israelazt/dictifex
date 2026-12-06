@@ -8,22 +8,30 @@ mod clock;
 #[cfg(windows)]
 mod data_folder;
 mod exporter;
+#[cfg(windows)]
+mod local_time;
 mod log_console;
 #[cfg(windows)]
 mod log_file;
+#[cfg(windows)]
+mod save_dialog;
 mod store;
 mod take_files;
 #[cfg(test)]
 mod test_folder;
 
 #[cfg(windows)]
-pub use audio::{WasapiCapture, WasapiMicrophones};
+pub use audio::{WasapiCapture, WasapiMicrophones, WasapiPlayer};
 pub use clock::SystemClock;
 #[cfg(windows)]
 pub use data_folder::data_folder;
 pub use exporter::HoundExporter;
+#[cfg(windows)]
+pub use local_time::WindowsLocalTime;
 pub use log_console::install_stderr_log;
 #[cfg(windows)]
 pub use log_file::install_file_log;
+#[cfg(windows)]
+pub use save_dialog::WindowsSaveDialog;
 pub use store::JsonProjectStore;
 pub use take_files::HoundTakeFiles;
