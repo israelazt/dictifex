@@ -1,0 +1,134 @@
+//! The two tool cards of the edit mode: "Quitar ruido" and "Volumen".
+
+use dictifex_domain::action::Action;
+use dictifex_domain::choices::{NoiseChoice, VolumeChoice};
+use dictifex_domain::draw::{Align, Rect, Rgb};
+use dictifex_domain::model::Model;
+use dictifex_domain::texts::edit;
+use dictifex_domain::timecode;
+
+use crate::frame::Painter;
+use crate::tokens::{self, ACENTO, TINTA_ACENTO};
+
+/// One option of a group.
+pub(crate) struct Choice {
+    pub label: &'static str,
+    pub selected: bool,
+    pub enabled: bool,
+    pub action: Action,
+}
+
+/// Option buttons side by side, ending at `right`, of the height of a control; each as wide as its
+/// text plus 2rem on each side (or `fixed` wide). Returns the area they take.
+pub(crate) fn option_group(
+    p: &mut Painter<'_>,
+    right: i32,
+    y: i32,
+    fixed: Option<i32>,
+    choices: Vec<Choice>,
+) -> Rect {
+    let pal = p.pal();
+    let h = p.rem(tokens::CONTROL_H);
+    let widths: Vec<i32> = choices
+        .iter()
+        .map(|c| fixed.unwrap_or_else(|| p.width(c.label, tokens::BODY_STRONG) + p.rem(4.0)))
+        .collect();
+    let total: i32 = widths.iter().sum();
+    let mut x = right - total;
+    let group = Rect::new(x, y, total, h);
+    for (choice, width) in choices.into_iter().zip(widths) {
+        let cell = Rect::new(x, y, width, h);
+        let (bg, fg, style): (Rgb, Rgb, _) = match (choice.selected, choice.enabled) {
+            (true, _) => (ACENTO, TINTA_ACENTO, tokens::BODY_STRONG),
+            (false, true) => (pal.panel2, pal.texto, tokens::BODY),
+            (false, false) => (pal.panel2, pal.texto_sec, tokens::BODY),
+        };
+        let bg = if !choice.selected && choice.enabled && p.hovered(cell) {
+            pal.panel2.mix(pal.texto, 0.9)
+        } else {
+            bg
+        };
+        p.fill(cell, bg);
+        p.text(cell, Align::Center, choice.label, style, fg);
+        if choice.enabled && !choice.selected {
+            p.act(cell, choice.action);
+        }
+        x += width;
+    }
+    group
+}
+
+pub(crate) fn draw_noise(p: &mut Painter<'_>, model: &Model, card: Rect) {
+    let pal = p.pal();
+    p.fill(card, pal.panel);
+    let pad = p.rem(2.0);
+    heading(p, card, edit::REMOVE_NOISE);
+    let choices = NoiseChoice::ALL
+        .into_iter()
+        .map(|choice| Choice {
+            label: choice.label(),
+            selected: model.noise == choice,
+            enabled: choice == NoiseChoice::No || model.noise_available,
+            action: Action::SetNoise(choice),
+        })
+        .collect();
+    option_group(p, card.right() - pad, card.y + p.rem(1.0), None, choices);
+    let (text, color) = noise_explanation(p, model);
+    explanation(p, card, &text, color);
+}
+
+fn noise_explanation(p: &Painter<'_>, model: &Model) -> (String, Rgb) {
+    let pal = p.pal();
+    if !model.noise_available {
+        return (edit::NO_SILENCE.to_string(), pal.alerta_texto);
+    }
+    if model.noise == NoiseChoice::No {
+        return (edit::NOISE_OFF_EXPLAINED.to_string(), pal.texto_sec);
+    }
+    let rate = model.open.as_ref().map_or(48_000, |open| open.rate);
+    let interval = model.noise_range.map_or_else(String::new, |range| {
+        timecode::interval(range.start as u64, range.end as u64, rate)
+    });
+    (edit::noise_explained(&interval), pal.texto_sec)
+}
+
+pub(crate) fn draw_volume(p: &mut Painter<'_>, model: &Model, card: Rect) {
+    let pal = p.pal();
+    p.fill(card, pal.panel);
+    let pad = p.rem(2.0);
+    heading(p, card, edit::VOLUME);
+    let choices = VolumeChoice::ALL
+        .into_iter()
+        .map(|choice| Choice {
+            label: choice.label(),
+            selected: model.volume == choice,
+            enabled: true,
+            action: Action::SetVolume(choice),
+        })
+        .collect();
+    option_group(p, card.right() - pad, card.y + p.rem(1.0), None, choices);
+    explanation(p, card, model.volume.explanation(), pal.texto_sec);
+}
+
+fn heading(p: &mut Painter<'_>, card: Rect, text: &str) {
+    let pal = p.pal();
+    let area = Rect::new(
+        card.x + p.rem(2.0),
+        card.y + p.rem(1.0),
+        card.w / 2,
+        p.rem(tokens::CONTROL_H),
+    );
+    p.text(area, Align::Left, text, tokens::HEADING, pal.texto);
+}
+
+fn explanation(p: &mut Painter<'_>, card: Rect, text: &str, color: Rgb) {
+    let pad = p.rem(2.0);
+    let y = card.y + p.rem(1.0) + p.rem(tokens::CONTROL_H) + p.rem(0.25);
+    let area = Rect::new(
+        card.x + pad,
+        y,
+        card.w - 2 * pad,
+        card.bottom() - y - p.rem(0.5),
+    );
+    p.text(area, Align::Left, text, tokens::SMALL, color);
+}

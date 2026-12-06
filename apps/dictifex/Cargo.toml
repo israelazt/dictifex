@@ -13,3 +13,5 @@ workspace = true
 dictifex-domain = { path = "../../crates/dictifex-domain" }
 dictifex-platform = { path = "../../crates/dictifex-platform" }
 dictifex-app = { path = "../../crates/dictifex-app" }
+dictifex-ui = { path = "../../crates/dictifex-ui" }
+winit.workspace = true

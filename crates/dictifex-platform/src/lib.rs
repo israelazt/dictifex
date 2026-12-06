@@ -14,6 +14,8 @@ mod log_console;
 #[cfg(windows)]
 mod log_file;
 #[cfg(windows)]
+mod render;
+#[cfg(windows)]
 mod save_dialog;
 mod store;
 mod take_files;
@@ -31,6 +33,8 @@ pub use local_time::WindowsLocalTime;
 pub use log_console::install_stderr_log;
 #[cfg(windows)]
 pub use log_file::install_file_log;
+#[cfg(windows)]
+pub use render::{snapshot, Fonts, WindowRenderer};
 #[cfg(windows)]
 pub use save_dialog::WindowsSaveDialog;
 pub use store::JsonProjectStore;

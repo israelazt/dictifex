@@ -1,0 +1,12 @@
+[package]
+name = "dictifex-ui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+# The interface: from the `Model` to a draw list and the places that can be clicked. No system.
+[dependencies]
+dictifex-domain = { path = "../dictifex-domain" }

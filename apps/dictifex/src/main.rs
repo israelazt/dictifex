@@ -3,6 +3,9 @@
 //! See `ARCHITECTURE.md`.
 
 #[cfg(windows)]
+mod window;
+
+#[cfg(windows)]
 fn main() {
     use dictifex_app::console::Console;
     use dictifex_app::{Command, StatusService};
@@ -20,6 +23,14 @@ fn main() {
             std::process::exit(2);
         }
     };
+    if matches!(command, Command::Window) {
+        dictifex_platform::install_stderr_log();
+        if let Err(error) = window::run() {
+            dictifex_domain::log_error!("{error}");
+            std::process::exit(1);
+        }
+        return;
+    }
     if command.needs_audio() {
         let mut console = Console::new(
             Box::new(WasapiMicrophones::new()),

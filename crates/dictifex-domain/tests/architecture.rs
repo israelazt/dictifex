@@ -62,18 +62,32 @@ fn dependencies_of(krate: &str) -> Vec<String> {
 fn each_crate_depends_only_on_what_the_layers_allow() {
     // crate -> every dependency it may have. Dependencies go only downward:
     // domain <- platform, app <- the binary. A new one is added here with a reason.
-    let allowed: [(&str, &[&str]); 5] = [
+    let allowed: [(&str, &[&str]); 6] = [
         ("dictifex-domain", &["serde", "serde_json"]),
         // platform: `hound` reads and writes WAV, `serde_json` the project and the settings (D14 bis).
         (
             "dictifex-platform",
-            &["dictifex-domain", "windows", "hound", "serde_json"],
+            &[
+                "dictifex-domain",
+                "windows",
+                "windows-numerics",
+                "hound",
+                "serde_json",
+            ],
         ),
         ("dictifex-dsp", &["rustfft", "ebur128"]),
+        // The interface only knows the domain: no system, no services.
+        ("dictifex-ui", &["dictifex-domain"]),
         ("dictifex-app", &["dictifex-domain", "dictifex-dsp"]),
         (
             "dictifex",
-            &["dictifex-domain", "dictifex-platform", "dictifex-app"],
+            &[
+                "dictifex-domain",
+                "dictifex-platform",
+                "dictifex-app",
+                "dictifex-ui",
+                "winit",
+            ],
         ),
     ];
     for (krate, may) in allowed {

@@ -61,6 +61,8 @@ pub mod record {
 pub mod edit {
     use super::MINUS;
 
+    pub const NO_TAKE_TITLE: &str = "Sin toma";
+    pub const NO_TAKE_HINT: &str = "Graba una toma o abre una del panel";
     pub const LISTEN_TITLE: &str = "Escuchar";
     pub const ORIGINAL: &str = "Original";
     pub const CLEAN: &str = "Limpio";
