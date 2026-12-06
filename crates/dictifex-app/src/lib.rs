@@ -8,6 +8,7 @@ pub mod capture_service;
 pub mod command;
 pub mod record_service;
 pub mod status;
+pub mod takes_service;
 #[cfg(test)]
 #[allow(
     dead_code,

@@ -18,10 +18,16 @@ struct State {
     parts: BTreeMap<PathBuf, Vec<f32>>,
     calls: Vec<String>,
     flushes: usize,
+    trash_fails: bool,
 }
 
 #[derive(Clone, Default)]
 pub struct FakeTakeFiles(Arc<Mutex<State>>);
+
+/// A path as the calls record it, with `/` on every system.
+fn shown(path: &Path) -> String {
+    path.display().to_string().replace('\\', "/")
+}
 
 fn part_of(path: &Path) -> PathBuf {
     PathBuf::from(format!("{}.part", path.display()))
@@ -62,6 +68,11 @@ impl FakeTakeFiles {
         self.0.lock().unwrap().calls.clone()
     }
 
+    /// From now on `to_trash` fails, as if the file were locked.
+    pub fn to_trash_failing(&self) {
+        self.0.lock().unwrap().trash_fails = true;
+    }
+
     /// How many `flush` calls the writers got.
     pub fn flushes(&self) -> usize {
         self.0.lock().unwrap().flushes
@@ -93,14 +104,14 @@ impl TakeWriter for FakeWriter {
         let mut state = self.state.lock().unwrap();
         let samples = state.parts.remove(&part_of(&self.path)).unwrap_or_default();
         state.files.insert(self.path.clone(), samples);
-        state.calls.push(format!("finish {}", self.path.display()));
+        state.calls.push(format!("finish {}", shown(&self.path)));
         Ok(self.path.clone())
     }
 
     fn abort(self: Box<Self>) -> Result<(), String> {
         let mut state = self.state.lock().unwrap();
         state.parts.remove(&part_of(&self.path));
-        state.calls.push(format!("abort {}", self.path.display()));
+        state.calls.push(format!("abort {}", shown(&self.path)));
         Ok(())
     }
 }
@@ -108,7 +119,7 @@ impl TakeWriter for FakeWriter {
 impl TakeFiles for FakeTakeFiles {
     fn begin(&mut self, path: &Path) -> Result<Box<dyn TakeWriter>, String> {
         let mut state = self.0.lock().unwrap();
-        state.calls.push(format!("begin {}", path.display()));
+        state.calls.push(format!("begin {}", shown(path)));
         state.parts.insert(part_of(path), Vec::new());
         Ok(Box::new(FakeWriter {
             state: Arc::clone(&self.0),
@@ -118,7 +129,7 @@ impl TakeFiles for FakeTakeFiles {
 
     fn read(&self, path: &Path) -> Result<Audio, String> {
         let mut state = self.0.lock().unwrap();
-        state.calls.push(format!("read {}", path.display()));
+        state.calls.push(format!("read {}", shown(path)));
         let samples = state
             .files
             .get(path)
@@ -132,7 +143,7 @@ impl TakeFiles for FakeTakeFiles {
 
     fn recover(&mut self, part: &Path) -> Result<PathBuf, String> {
         let mut state = self.0.lock().unwrap();
-        state.calls.push(format!("recover {}", part.display()));
+        state.calls.push(format!("recover {}", shown(part)));
         let samples = state
             .parts
             .remove(part)
@@ -144,6 +155,9 @@ impl TakeFiles for FakeTakeFiles {
 
     fn to_trash(&mut self, path: &Path, trash_dir: &Path) -> Result<PathBuf, String> {
         let mut state = self.0.lock().unwrap();
+        if state.trash_fails {
+            return Err("el archivo está en uso".to_string());
+        }
         let samples = state
             .files
             .remove(path)
@@ -151,7 +165,7 @@ impl TakeFiles for FakeTakeFiles {
         let target = trash_dir.join(path.file_name().unwrap_or_default());
         state
             .calls
-            .push(format!("trash {} -> {}", path.display(), target.display()));
+            .push(format!("trash {} -> {}", shown(path), shown(&target)));
         state.files.insert(target.clone(), samples);
         Ok(target)
     }
@@ -201,7 +215,7 @@ mod tests {
         assert!(files.file("T/a.wav").is_none());
         assert_eq!(
             files.calls().last().unwrap(),
-            &format!("trash T/a.wav -> {}", moved.display())
+            &format!("trash T/a.wav -> {}", shown(&moved))
         );
     }
 }
