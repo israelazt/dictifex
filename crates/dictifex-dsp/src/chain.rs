@@ -1,5 +1,7 @@
-//! The whole "Limpio" chain, in the order of decision D8: high-pass, noise removal, echo removal,
-//! compressor, gain to the target loudness and true-peak limiter.
+//! The whole "Limpio" chain: high-pass, noise removal, echo removal, a reference level
+//! ([`REFERENCE_LUFS`], decision C1), the tone of the voice, compressor, de-esser, gain to the
+//! target loudness and true-peak limiter. The voice is brought to the reference level before it
+//! is coloured, so the same settings sound the same at any recording level.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -15,7 +17,11 @@ use crate::voice::Character;
 
 /// Cut-off of the always-on high-pass filter.
 const HIGH_PASS_HZ: f32 = 80.0;
-/// The most the gain stage may add.
+/// The loudness the voice is brought to before the tone and the compressor (decision C1): their
+/// thresholds are relative to it, not to how close the speaker was to the microphone.
+pub const REFERENCE_LUFS: f32 = -23.0;
+/// The most the gain may add, in total from the input to the output (the reference level and the
+/// final gain together).
 const MAX_GAIN_DB: f32 = 30.0;
 /// The limiter's first ceiling, in dBFS of sample.
 const FIRST_CEILING_DB: f32 = -1.5;
@@ -82,6 +88,10 @@ pub fn run(
             .reverb()
             .process(&audio, rate, &mut |p| progress(0.40 + 0.30 * p), cancel)?;
     }
+    let pre_db = reference_gain(&audio, rate)?;
+    if pre_db != 0.0 {
+        audio = scaled(&audio, pre_db);
+    }
     let tone = settings.character.map(Character::tone);
     if let Some(tone) = &tone {
         tone.equalize(&mut audio, rate);
@@ -91,7 +101,8 @@ pub fn run(
     if let Some(tone) = &tone {
         tone.de_ess(&mut audio, rate);
     }
-    let (samples, after, gain_capped) = level_and_limit(audio, rate, settings.target, cancel)?;
+    let (samples, after, gain_capped) =
+        level_and_limit(audio, rate, settings.target, pre_db, cancel)?;
     progress(1.0);
     Ok(ChainOutput {
         samples,
@@ -99,6 +110,15 @@ pub fn run(
         after,
         gain_capped,
     })
+}
+
+/// The gain that takes `audio` to the reference level, 0 when its loudness cannot be measured.
+fn reference_gain(audio: &[f32], rate: u32) -> Result<f32, String> {
+    let heard = measure(audio, rate)?;
+    if !heard.integrated_lufs.is_finite() {
+        return Ok(0.0);
+    }
+    Ok((REFERENCE_LUFS - heard.integrated_lufs).clamp(-MAX_GAIN_DB, MAX_GAIN_DB))
 }
 
 /// Stage 2, from 5 % to 40 % of the progress (the echo, if asked, takes up to 70 %).
@@ -144,12 +164,13 @@ fn compress(
 }
 
 /// Stages 4 and 5: gain to the target, then the limiter, then one correction if the
-/// limiter took the loudness off the target. Returns the audio, its measure and whether
-/// the gain was capped.
+/// limiter took the loudness off the target. `pre_db` is what the reference level already
+/// added. Returns the audio, its measure and whether the total gain was capped.
 fn level_and_limit(
     audio: Vec<f32>,
     rate: u32,
     target: Target,
+    pre_db: f32,
     cancel: &AtomicBool,
 ) -> Result<(Vec<f32>, Loudness, bool), String> {
     let heard = measure(&audio, rate)?;
@@ -162,19 +183,20 @@ fn level_and_limit(
     } else {
         return Ok((audio, heard, false));
     };
-    let gain_db = wanted.min(MAX_GAIN_DB);
+    let max_gain_db = MAX_GAIN_DB - pre_db.max(0.0);
+    let gain_db = wanted.min(max_gain_db);
     let leveled = scaled(&audio, gain_db);
     check(cancel)?;
     let mut output = limit_true_peak(&leveled, rate)?;
     let mut after = measure(&output, rate)?;
     let missing = target.lufs() - after.integrated_lufs;
     if missing.abs() > LOUDNESS_TOLERANCE && after.integrated_lufs.is_finite() {
-        let extra = missing.min(MAX_GAIN_DB - gain_db).max(-gain_db);
+        let extra = missing.min(max_gain_db - gain_db).max(-gain_db);
         check(cancel)?;
         output = limit_true_peak(&scaled(&leveled, extra), rate)?;
         after = measure(&output, rate)?;
     }
-    Ok((output, after, wanted > MAX_GAIN_DB))
+    Ok((output, after, pre_db + wanted > MAX_GAIN_DB))
 }
 
 fn scaled(audio: &[f32], gain_db: f32) -> Vec<f32> {
@@ -334,6 +356,54 @@ mod tests {
         .unwrap();
         assert!(seen.windows(2).all(|w| w[0] <= w[1]), "{seen:?}");
         assert_eq!(seen.last(), Some(&1.0));
+    }
+
+    /// Bursts of a 300 Hz sine, 0.5 s each, alternating between two levels 12 dB apart, scaled
+    /// so the whole measures `lufs`. Returns the audio and the centre of each burst.
+    fn bursts_at(lufs: f32) -> (Vec<f32>, Vec<std::ops::Range<usize>>) {
+        let burst = RATE as usize / 2;
+        let mut audio = Vec::new();
+        let mut centres = Vec::new();
+        for i in 0..8 {
+            let amp = if i % 2 == 0 { 0.2 } else { 0.05 };
+            audio.extend(sine(RATE, 300.0, amp, 0.5));
+            centres.push(i * burst + burst / 4..i * burst + burst * 3 / 4);
+        }
+        let heard = measure(&audio, RATE).unwrap().integrated_lufs;
+        (scaled(&audio, lufs - heard), centres)
+    }
+
+    /// How much louder the loud bursts come out than the quiet ones, in dB.
+    fn burst_spread(character: Option<Character>, lufs: f32) -> f32 {
+        let (audio, centres) = bursts_at(lufs);
+        let settings = ChainSettings {
+            character,
+            ..settings(None, Target::VozEnOff)
+        };
+        let out = run_simple(&audio, &settings, None).samples;
+        let level = |parity: usize| {
+            let sum: f32 = centres
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| i % 2 == parity)
+                .map(|(_, r)| rms_db(&out[r.clone()]))
+                .sum();
+            sum / 4.0
+        };
+        level(0) - level(1)
+    }
+
+    #[test]
+    fn the_same_voice_is_compressed_the_same_at_any_recording_level() {
+        for character in [Some(Character::Radio), None] {
+            let far = burst_spread(character, -44.0);
+            let near = burst_spread(character, -20.0);
+            assert!((far - near).abs() <= 0.5, "{character:?}: {far} and {near}");
+            assert!(
+                far < 12.0,
+                "{character:?}: the compressor did not act ({far})"
+            );
+        }
     }
 
     #[test]
