@@ -7,6 +7,7 @@ use std::time::Duration;
 use dictifex_domain::ports::Clock;
 
 mod capture;
+mod exporter;
 mod local_time;
 mod microphones;
 mod player;
@@ -17,6 +18,7 @@ mod take_files;
 #[allow(unused_imports, reason = "the services of block 3 use them")]
 pub use {
     capture::FakeCapture,
+    exporter::FakeExporter,
     local_time::FakeLocalTime,
     microphones::FakeMicrophones,
     player::{FakePlayer, PlayerCall},
