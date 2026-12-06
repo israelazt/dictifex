@@ -4,7 +4,9 @@
 
 #![forbid(unsafe_code)]
 
+pub mod capture_service;
 pub mod command;
+pub mod record_service;
 pub mod status;
 #[cfg(test)]
 #[allow(

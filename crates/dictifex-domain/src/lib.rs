@@ -6,6 +6,7 @@
 
 pub mod audio;
 pub mod choices;
+pub mod events;
 pub mod example;
 pub mod local_date;
 pub mod log;
