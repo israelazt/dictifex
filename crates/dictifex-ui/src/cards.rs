@@ -72,7 +72,7 @@ pub(crate) fn draw_noise(p: &mut Painter<'_>, model: &Model, card: Rect) {
             action: Action::SetNoise(choice),
         })
         .collect();
-    option_group(p, card.right() - pad, card.y + p.rem(0.5), None, choices);
+    option_group(p, card.right() - pad, card.y + p.rem(1.0), None, choices);
     let (text, color) = noise_explanation(p, model);
     explanation(p, card, &text, color);
 }
@@ -91,7 +91,7 @@ pub(crate) fn draw_echo(p: &mut Painter<'_>, model: &Model, card: Rect) {
             action: Action::SetEcho(choice),
         })
         .collect();
-    option_group(p, card.right() - pad, card.y + p.rem(0.5), None, choices);
+    option_group(p, card.right() - pad, card.y + p.rem(1.0), None, choices);
     let text = if model.echo.removes_echo() {
         edit::ECHO_EXPLAINED
     } else {
@@ -129,7 +129,7 @@ pub(crate) fn draw_volume(p: &mut Painter<'_>, model: &Model, card: Rect) {
             action: Action::SetVolume(choice),
         })
         .collect();
-    option_group(p, card.right() - pad, card.y + p.rem(0.5), None, choices);
+    option_group(p, card.right() - pad, card.y + p.rem(1.0), None, choices);
     explanation(p, card, model.volume.explanation(), pal.texto_sec);
 }
 
@@ -137,7 +137,7 @@ fn heading(p: &mut Painter<'_>, card: Rect, text: &str) {
     let pal = p.pal();
     let area = Rect::new(
         card.x + p.rem(2.0),
-        card.y + p.rem(0.5),
+        card.y + p.rem(1.0),
         card.w / 2,
         p.rem(tokens::CONTROL_H),
     );
@@ -146,7 +146,7 @@ fn heading(p: &mut Painter<'_>, card: Rect, text: &str) {
 
 fn explanation(p: &mut Painter<'_>, card: Rect, text: &str, color: Rgb) {
     let pad = p.rem(2.0);
-    let y = card.y + p.rem(0.5) + p.rem(tokens::CONTROL_H);
+    let y = card.y + p.rem(1.0) + p.rem(tokens::CONTROL_H) + p.rem(0.25);
     let area = Rect::new(
         card.x + pad,
         y,

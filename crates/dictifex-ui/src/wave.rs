@@ -120,13 +120,13 @@ fn noise_band(p: &mut Painter<'_>, area: Rect, from: f32, to: f32) {
     let x1 = area.x + (to * area.w as f32) as i32;
     let band = Rect::new(x0, area.y, (x1 - x0).max(1), area.h);
     p.fill(band, pal.banda);
-    let margin = p.rem(1.0);
-    let label = Rect::new(
-        band.x + margin,
-        band.bottom() - margin - p.rem(1.5),
-        p.rem(14.0),
-        p.rem(1.5),
-    );
+    // At the top of the band: the bars of a silence are low and sit in the middle. Too short
+    // an area has no room for it.
+    if area.h < p.rem(5.0) {
+        return;
+    }
+    let margin = p.rem(0.5);
+    let label = Rect::new(band.x + margin, band.y + margin, p.rem(14.0), p.rem(1.5));
     p.text(
         label,
         Align::Left,
