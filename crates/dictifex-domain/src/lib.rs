@@ -5,11 +5,17 @@
 #![forbid(unsafe_code)]
 
 pub mod audio;
+pub mod choices;
 pub mod example;
 pub mod local_date;
 pub mod log;
 pub mod meter;
 pub mod peaks;
 pub mod ports;
+pub mod project;
+pub mod settings;
+pub mod take;
+pub mod take_name;
 pub mod texts;
 pub mod timecode;
+pub mod wav;
