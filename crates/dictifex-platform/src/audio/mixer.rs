@@ -2,6 +2,14 @@
 //! the original or the clean version, and the 10 ms crossfade when the source changes (D15).
 //! The render thread only asks it to `fill` the buffer of the device.
 
+#![cfg_attr(
+    not(windows),
+    allow(
+        dead_code,
+        reason = "only the Windows player uses it; the tests run everywhere"
+    )
+)]
+
 use std::sync::Arc;
 
 use dictifex_domain::modes::Listen;
