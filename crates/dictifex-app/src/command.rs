@@ -3,10 +3,11 @@
 
 use std::path::PathBuf;
 
-use dictifex_domain::choices::{EchoChoice, NoiseChoice, VolumeChoice};
+use dictifex_domain::choices::{CharacterChoice, EchoChoice, NoiseChoice, VolumeChoice};
 use dictifex_domain::ports::Clock;
 
 use crate::console::Console;
+use crate::process_service::ProcessSettings;
 use crate::status::StatusService;
 
 /// What the command line asks for.
@@ -31,9 +32,7 @@ pub enum Command {
     Process {
         input: PathBuf,
         output: PathBuf,
-        noise: NoiseChoice,
-        echo: EchoChoice,
-        volume: VolumeChoice,
+        settings: ProcessSettings,
     },
 }
 
@@ -54,7 +53,7 @@ Uso:
                              Graba N segundos (10 por defecto)
   dictifex measure <archivo.wav>
                              Sonoridad, pico verdadero y primer silencio
-  dictifex process <entrada.wav> <salida.wav> [--noise no|suave|medio|fuerte] [--echo no|suave|medio|fuerte] [--target voz|video|emision]
+  dictifex process <entrada.wav> <salida.wav> [--noise no|suave|medio|fuerte] [--echo no|suave|medio|fuerte] [--voice natural|calida|radio] [--target voz|video|emision]
                              Limpia el ruido y deja el volumen en el objetivo
   dictifex status [--json]   Comprueba que la app funciona
   dictifex --version         Escribe la versión
@@ -104,10 +103,8 @@ impl Command {
             Self::Process {
                 input,
                 output,
-                noise,
-                echo,
-                volume,
-            } => Some(console.process(&input, &output, noise, echo, volume)),
+                settings,
+            } => Some(console.process(&input, &output, settings)),
             _ => None,
         }
     }
@@ -218,15 +215,27 @@ fn parse_process<'a>(mut args: impl Iterator<Item = &'a str>) -> Result<Command,
     let input = file_of(&mut args, "el archivo de entrada")?;
     let output = file_of(&mut args, "el archivo de salida")?;
     let strengths = [("no", 0), ("suave", 1), ("medio", 2), ("fuerte", 3)];
-    let (mut noise, mut echo, mut volume) =
-        (NoiseChoice::Medio, EchoChoice::No, VolumeChoice::VozEnOff);
+    let mut settings = ProcessSettings {
+        noise: NoiseChoice::Medio,
+        echo: EchoChoice::No,
+        character: CharacterChoice::Natural,
+        volume: VolumeChoice::VozEnOff,
+    };
     while let Some(arg) = args.next() {
         match arg {
             "--noise" => {
-                noise = NoiseChoice::ALL[named(&mut args, arg, &strengths)?];
+                settings.noise = NoiseChoice::ALL[named(&mut args, arg, &strengths)?];
             }
             "--echo" => {
-                echo = EchoChoice::ALL[named(&mut args, arg, &strengths)?];
+                settings.echo = EchoChoice::ALL[named(&mut args, arg, &strengths)?];
+            }
+            "--voice" => {
+                let voices = [
+                    ("natural", CharacterChoice::Natural),
+                    ("calida", CharacterChoice::Calida),
+                    ("radio", CharacterChoice::Radio),
+                ];
+                settings.character = named(&mut args, arg, &voices)?;
             }
             "--target" => {
                 let targets = [
@@ -234,7 +243,7 @@ fn parse_process<'a>(mut args: impl Iterator<Item = &'a str>) -> Result<Command,
                     ("video", VolumeChoice::Video),
                     ("emision", VolumeChoice::Emision),
                 ];
-                volume = named(&mut args, arg, &targets)?;
+                settings.volume = named(&mut args, arg, &targets)?;
             }
             other => return Err(format!("opción desconocida: {other}")),
         }
@@ -242,9 +251,7 @@ fn parse_process<'a>(mut args: impl Iterator<Item = &'a str>) -> Result<Command,
     Ok(Command::Process {
         input,
         output,
-        noise,
-        echo,
-        volume,
+        settings,
     })
 }
 
@@ -334,23 +341,29 @@ mod tests {
             Command::Process {
                 input: "in.wav".into(),
                 output: "out.wav".into(),
-                noise: NoiseChoice::Medio,
-                echo: EchoChoice::No,
-                volume: VolumeChoice::VozEnOff
+                settings: ProcessSettings {
+                    noise: NoiseChoice::Medio,
+                    echo: EchoChoice::No,
+                    character: CharacterChoice::Natural,
+                    volume: VolumeChoice::VozEnOff
+                }
             }
         );
         assert_eq!(
             Command::parse(&[
-                "process", "in.wav", "out.wav", "--noise", "fuerte", "--echo", "medio", "--target",
-                "emision"
+                "process", "in.wav", "out.wav", "--noise", "fuerte", "--echo", "medio", "--voice",
+                "radio", "--target", "emision"
             ])
             .unwrap(),
             Command::Process {
                 input: "in.wav".into(),
                 output: "out.wav".into(),
-                noise: NoiseChoice::Fuerte,
-                echo: EchoChoice::Medio,
-                volume: VolumeChoice::Emision
+                settings: ProcessSettings {
+                    noise: NoiseChoice::Fuerte,
+                    echo: EchoChoice::Medio,
+                    character: CharacterChoice::Radio,
+                    volume: VolumeChoice::Emision
+                }
             }
         );
     }
@@ -369,6 +382,7 @@ mod tests {
         assert!(error(&["process", "in.wav", "out.wav", "--noise", "mucho"]).contains("mucho"));
         assert!(error(&["process", "in.wav", "out.wav", "--target", "cine"]).contains("cine"));
         assert!(error(&["process", "in.wav", "out.wav", "--echo", "mucho"]).contains("mucho"));
+        assert!(error(&["process", "in.wav", "out.wav", "--voice", "grave"]).contains("grave"));
         assert!(error(&["devices", "--all"]).contains("--all"));
     }
 

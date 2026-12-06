@@ -5,7 +5,6 @@ use std::path::Path;
 use std::sync::atomic::AtomicBool;
 
 use dictifex_domain::audio::Audio;
-use dictifex_domain::choices::{EchoChoice, NoiseChoice, VolumeChoice};
 use dictifex_domain::ports::{Capture, Clock, Exporter, Microphones, TakeFiles};
 use dictifex_domain::timecode;
 use dictifex_dsp::chain::{self, ChainSettings};
@@ -14,7 +13,7 @@ use dictifex_dsp::silence::first_silence;
 
 use crate::capture_service::CaptureService;
 use crate::command::Output;
-use crate::process_service::{echo_level, noise_level, target};
+use crate::process_service::{character_of, echo_level, noise_level, target, ProcessSettings};
 
 /// The rate of everything the app records.
 const RATE: u32 = 48_000;
@@ -104,14 +103,13 @@ impl Console {
     }
 
     /// `process`: the chain over a WAV, written to another WAV.
-    pub fn process(
-        &mut self,
-        input: &Path,
-        output: &Path,
-        noise: NoiseChoice,
-        echo: EchoChoice,
-        volume: VolumeChoice,
-    ) -> Output {
+    pub fn process(&mut self, input: &Path, output: &Path, choices: ProcessSettings) -> Output {
+        let ProcessSettings {
+            noise,
+            echo,
+            character,
+            volume,
+        } = choices;
         let audio = match self.files.read(input) {
             Ok(audio) => audio,
             Err(error) => return fail(format!("No se pudo leer {}: {error}", input.display())),
@@ -124,6 +122,7 @@ impl Console {
         let settings = ChainSettings {
             noise: noise_level(noise),
             echo: echo_level(echo),
+            character: character_of(character),
             target: target(volume),
         };
         let result = chain::run(
@@ -266,6 +265,7 @@ mod tests {
     use crate::testing::{
         signals, FakeCapture, FakeClock, FakeExporter, FakeMicrophones, FakeTakeFiles,
     };
+    use dictifex_domain::choices::{CharacterChoice, EchoChoice, NoiseChoice, VolumeChoice};
 
     struct Rig {
         console: Console,
@@ -347,6 +347,15 @@ mod tests {
         assert!(!rig.console.measure(Path::new("falta.wav")).ok);
     }
 
+    fn settings(noise: NoiseChoice, volume: VolumeChoice) -> ProcessSettings {
+        ProcessSettings {
+            noise,
+            echo: EchoChoice::No,
+            character: CharacterChoice::Natural,
+            volume,
+        }
+    }
+
     #[test]
     fn process_writes_a_file_at_the_target_and_prints_before_and_after() {
         let mut rig = rig();
@@ -354,9 +363,7 @@ mod tests {
         let out = rig.console.process(
             Path::new("voz.wav"),
             Path::new("limpia.wav"),
-            NoiseChoice::Medio,
-            EchoChoice::No,
-            VolumeChoice::VozEnOff,
+            settings(NoiseChoice::Medio, VolumeChoice::VozEnOff),
         );
         assert!(out.ok, "{}", out.text);
         assert!(
@@ -380,9 +387,7 @@ mod tests {
         let out = rig.console.process(
             Path::new("ruidosa.wav"),
             Path::new("x.wav"),
-            NoiseChoice::Fuerte,
-            EchoChoice::No,
-            VolumeChoice::Video,
+            settings(NoiseChoice::Fuerte, VolumeChoice::Video),
         );
         assert!(
             !out.ok && out.text.contains("No hay silencio"),
@@ -393,9 +398,7 @@ mod tests {
         let without = rig.console.process(
             Path::new("ruidosa.wav"),
             Path::new("x.wav"),
-            NoiseChoice::No,
-            EchoChoice::No,
-            VolumeChoice::Video,
+            settings(NoiseChoice::No, VolumeChoice::Video),
         );
         assert!(without.ok, "{}", without.text);
     }

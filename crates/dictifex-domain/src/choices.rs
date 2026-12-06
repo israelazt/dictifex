@@ -85,6 +85,51 @@ impl EchoChoice {
     }
 }
 
+/// The tone of the voice: as it was recorded, warmer, or like a radio voice.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CharacterChoice {
+    #[default]
+    Natural,
+    Calida,
+    Radio,
+}
+
+impl CharacterChoice {
+    pub const ALL: [Self; 3] = [Self::Natural, Self::Calida, Self::Radio];
+
+    /// The text of its button.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Natural => edit::CHARACTER_NATURAL,
+            Self::Calida => edit::CHARACTER_WARM,
+            Self::Radio => edit::CHARACTER_RADIO,
+        }
+    }
+
+    /// The sentence that explains it.
+    pub fn explanation(self) -> &'static str {
+        match self {
+            Self::Natural => edit::CHARACTER_NATURAL_EXPLAINED,
+            Self::Calida => edit::CHARACTER_WARM_EXPLAINED,
+            Self::Radio => edit::CHARACTER_RADIO_EXPLAINED,
+        }
+    }
+
+    /// The words of the footer summary; empty when the voice is not shaped.
+    pub fn summary(self) -> &'static str {
+        match self {
+            Self::Natural => "",
+            Self::Calida => summary::CHARACTER_WARM,
+            Self::Radio => summary::CHARACTER_RADIO,
+        }
+    }
+
+    pub fn shapes_voice(self) -> bool {
+        self != Self::Natural
+    }
+}
+
 /// Where the audio is going (the "Volumen" card).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -136,12 +181,17 @@ impl VolumeChoice {
 }
 
 /// The footer summary, like "Ruido medio, volumen para voz en off".
-pub fn footer_summary(noise: NoiseChoice, echo: EchoChoice, volume: VolumeChoice) -> String {
-    if echo.removes_echo() {
-        edit::summary_with_echo(noise.summary(), echo.summary(), volume.summary())
-    } else {
-        edit::summary(noise.summary(), volume.summary())
-    }
+pub fn footer_summary(
+    noise: NoiseChoice,
+    echo: EchoChoice,
+    character: CharacterChoice,
+    volume: VolumeChoice,
+) -> String {
+    let parts: Vec<&str> = [noise.summary(), echo.summary(), character.summary()]
+        .into_iter()
+        .filter(|part| !part.is_empty())
+        .collect();
+    edit::summary_of(&parts, volume.summary())
 }
 
 #[cfg(test)]
@@ -165,21 +215,34 @@ mod tests {
     }
 
     #[test]
-    fn the_footer_summary_joins_both_choices() {
+    fn the_footer_summary_joins_the_choices_that_do_something() {
+        let summary = |n, e, c, v| footer_summary(n, e, c, v);
+        use CharacterChoice::{Natural, Radio};
         assert_eq!(
-            footer_summary(NoiseChoice::Medio, EchoChoice::No, VolumeChoice::VozEnOff),
+            summary(
+                NoiseChoice::Medio,
+                EchoChoice::No,
+                Natural,
+                VolumeChoice::VozEnOff
+            ),
             "Ruido medio, volumen para voz en off"
         );
         assert_eq!(
-            footer_summary(
+            summary(
                 NoiseChoice::Medio,
                 EchoChoice::Suave,
+                Radio,
                 VolumeChoice::VozEnOff
             ),
-            "Ruido medio, eco suave, volumen para voz en off"
+            "Ruido medio, eco suave, voz de radio, volumen para voz en off"
         );
         assert_eq!(
-            footer_summary(NoiseChoice::No, EchoChoice::No, VolumeChoice::Emision),
+            summary(
+                NoiseChoice::No,
+                EchoChoice::No,
+                Natural,
+                VolumeChoice::Emision
+            ),
             "Sin quitar ruido, volumen para emisión"
         );
     }

@@ -7,7 +7,7 @@ use std::sync::mpsc::{channel, Receiver, TryRecvError};
 use std::sync::Arc;
 
 use dictifex_domain::audio::{Audio, SampleRange};
-use dictifex_domain::choices::{EchoChoice, NoiseChoice, VolumeChoice};
+use dictifex_domain::choices::{CharacterChoice, EchoChoice, NoiseChoice, VolumeChoice};
 use dictifex_domain::events::{AppEvent, CleanResult};
 use dictifex_domain::peaks::Peaks;
 use dictifex_domain::{log_error, log_warn};
@@ -16,6 +16,7 @@ use dictifex_dsp::dereverb::EchoLevel;
 use dictifex_dsp::noise_level::NoiseLevel;
 use dictifex_dsp::silence::first_silence;
 use dictifex_dsp::target::Target;
+use dictifex_dsp::voice::Character;
 
 /// A change waits this long for another one before the calculation starts.
 const DEBOUNCE_MS: u64 = 150;
@@ -29,6 +30,7 @@ const CANCELLED: &str = "cancelado";
 pub struct ProcessSettings {
     pub noise: NoiseChoice,
     pub echo: EchoChoice,
+    pub character: CharacterChoice,
     pub volume: VolumeChoice,
 }
 
@@ -61,6 +63,14 @@ pub(crate) fn echo_level(choice: EchoChoice) -> Option<EchoLevel> {
         EchoChoice::Suave => Some(EchoLevel::Suave),
         EchoChoice::Medio => Some(EchoLevel::Medio),
         EchoChoice::Fuerte => Some(EchoLevel::Fuerte),
+    }
+}
+
+pub(crate) fn character_of(choice: CharacterChoice) -> Option<Character> {
+    match choice {
+        CharacterChoice::Natural => None,
+        CharacterChoice::Calida => Some(Character::Calida),
+        CharacterChoice::Radio => Some(Character::Radio),
     }
 }
 
@@ -218,6 +228,7 @@ impl ProcessService {
         let chain_settings = ChainSettings {
             noise: noise_level(settings.noise),
             echo: echo_level(settings.echo),
+            character: character_of(settings.character),
             target: target(settings.volume),
         };
         let cancel = Arc::new(AtomicBool::new(false));

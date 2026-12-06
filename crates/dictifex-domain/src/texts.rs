@@ -80,6 +80,15 @@ pub mod edit {
     pub const ECHO_OFF_EXPLAINED: &str = "No se toca la sala: la voz queda como se grabó.";
     pub const ECHO_EXPLAINED: &str =
         "Baja el eco de la sala que sigue a cada frase. Más fuerte puede sonar apagado.";
+    pub const CHARACTER: &str = "Carácter de voz";
+    pub const CHARACTER_NATURAL: &str = "Natural";
+    pub const CHARACTER_WARM: &str = "Cálida";
+    pub const CHARACTER_RADIO: &str = "Radio";
+    pub const CHARACTER_NATURAL_EXPLAINED: &str = "La voz suena como se grabó.";
+    pub const CHARACTER_WARM_EXPLAINED: &str =
+        "Más calidez en los graves y menos brillo, como un micrófono de estudio dinámico.";
+    pub const CHARACTER_RADIO_EXPLAINED: &str =
+        "Voz cercana y densa, de radio: más graves, menos brillo y compresión marcada.";
     pub const VOLUME: &str = "Volumen";
     pub const TARGET_VOICE: &str = "Voz en off";
     pub const TARGET_VIDEO: &str = "Vídeo";
@@ -114,8 +123,9 @@ pub mod edit {
         format!("{noise}, volumen para {target}")
     }
 
-    pub fn summary_with_echo(noise: &str, echo: &str, target: &str) -> String {
-        format!("{noise}, {echo}, volumen para {target}")
+    /// The chosen options, in order, and the target: "Ruido medio, eco suave, volumen para voz en off".
+    pub fn summary_of(parts: &[&str], target: &str) -> String {
+        format!("{}, volumen para {target}", parts.join(", "))
     }
 
     pub fn calculating(percent: u32) -> String {
@@ -140,6 +150,8 @@ pub mod summary {
     pub const NOISE_MEDIUM: &str = "Ruido medio";
     pub const NOISE_STRONG: &str = "Ruido fuerte";
     pub const NOISE_NONE: &str = "Sin quitar ruido";
+    pub const CHARACTER_WARM: &str = "voz cálida";
+    pub const CHARACTER_RADIO: &str = "voz de radio";
     pub const ECHO_SOFT: &str = "eco suave";
     pub const ECHO_MEDIUM: &str = "eco medio";
     pub const ECHO_STRONG: &str = "eco fuerte";

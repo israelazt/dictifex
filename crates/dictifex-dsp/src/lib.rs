@@ -6,6 +6,7 @@ pub mod biquad;
 pub mod chain;
 pub mod compressor;
 pub mod dereverb;
+pub mod eq;
 pub mod level;
 pub mod limiter;
 pub mod loudness;
@@ -14,6 +15,7 @@ pub mod silence;
 pub mod spectral_gate;
 pub mod stft;
 pub mod target;
+pub mod voice;
 
 #[cfg(test)]
 mod testing;

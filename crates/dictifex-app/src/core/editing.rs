@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use dictifex_domain::choices::{EchoChoice, NoiseChoice, VolumeChoice};
+use dictifex_domain::choices::{CharacterChoice, EchoChoice, NoiseChoice, VolumeChoice};
 use dictifex_domain::events::CleanResult;
 use dictifex_domain::local_date::recorded_phrase;
 use dictifex_domain::log_warn;
@@ -62,20 +62,28 @@ impl Core {
         self.model.too_quiet = false;
         self.model.noise_range = self.process.noise_range();
         self.model.noise_available = self.process.noise_available();
-        self.sync_choices(take.noise, take.echo, take.volume);
+        self.sync_choices(take.noise, take.echo, take.character, take.volume);
         let now = self.now_ms();
         self.process.request_now(self.process_settings(), now);
         self.refresh_takes();
     }
 
-    fn sync_choices(&mut self, noise: NoiseChoice, echo: EchoChoice, volume: VolumeChoice) {
+    fn sync_choices(
+        &mut self,
+        noise: NoiseChoice,
+        echo: EchoChoice,
+        character: CharacterChoice,
+        volume: VolumeChoice,
+    ) {
         let settings = self.process.effective(ProcessSettings {
             noise,
             echo,
+            character,
             volume,
         });
         self.model.noise = settings.noise;
         self.model.echo = settings.echo;
+        self.model.character = settings.character;
         self.model.volume = settings.volume;
     }
 
@@ -83,6 +91,7 @@ impl Core {
         ProcessSettings {
             noise: self.model.noise,
             echo: self.model.echo,
+            character: self.model.character,
             volume: self.model.volume,
         }
     }
@@ -111,6 +120,18 @@ impl Core {
         }
         self.save_project();
         self.model.echo = choice;
+        self.recalculate();
+    }
+
+    pub(super) fn set_character(&mut self, choice: CharacterChoice) {
+        let Some(id) = self.model.open.as_ref().map(|o| o.id) else {
+            return;
+        };
+        if let Some(take) = self.project.take_mut(id) {
+            take.character = choice;
+        }
+        self.save_project();
+        self.model.character = choice;
         self.recalculate();
     }
 

@@ -1,18 +1,32 @@
 //! A soft compressor that evens out loud and quiet phrases without being noticed
 //! (decision D13). It adds no make-up gain: the loudness stage sets the level.
 
-/// Level above which the compressor starts to work, in dBFS of a sine's peak.
-const THRESHOLD_DB: f32 = -24.0;
-/// Input change in dB per 1 dB of output change above the threshold.
-const RATIO: f32 = 3.0;
-/// Width of the soft transition around the threshold.
-const KNEE_DB: f32 = 6.0;
 /// Time constant of the level detector.
 const DETECTOR_SECONDS: f32 = 0.010;
-/// How fast the gain goes down when the level rises.
-const ATTACK_SECONDS: f32 = 0.010;
-/// How fast the gain comes back when the level falls.
-const RELEASE_SECONDS: f32 = 0.120;
+
+/// What a compressor does: where it starts, how much it holds back and how fast it moves.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Compression {
+    /// Level above which the compressor starts to work, in dBFS of a sine's peak.
+    pub threshold_db: f32,
+    /// Input change in dB per 1 dB of output change above the threshold.
+    pub ratio: f32,
+    /// Width of the soft transition around the threshold.
+    pub knee_db: f32,
+    /// How fast the gain goes down when the level rises.
+    pub attack_seconds: f32,
+    /// How fast the gain comes back when the level falls.
+    pub release_seconds: f32,
+}
+
+/// The soft compression that is always on (decision D13).
+pub const SOFT: Compression = Compression {
+    threshold_db: -24.0,
+    ratio: 3.0,
+    knee_db: 6.0,
+    attack_seconds: 0.010,
+    release_seconds: 0.120,
+};
 
 /// 10 * log10: power ratio to dB.
 const LOG10_TO_DB: f32 = 10.0;
@@ -22,6 +36,7 @@ const DB_TO_NEPER: f32 = std::f32::consts::LN_10 / 20.0;
 /// The compressor with its running state, so audio can be fed in pieces.
 #[derive(Debug, Clone)]
 pub struct Compressor {
+    settings: Compression,
     mean_square: f32,
     reduction_db: f32,
     detector: f32,
@@ -34,28 +49,36 @@ fn coefficient(seconds: f32, rate: u32) -> f32 {
     1.0 - (-1.0 / (seconds * rate as f32)).exp()
 }
 
-/// How many dB the gain must go down for a detected `level_db`.
-fn reduction_for(level_db: f32) -> f32 {
-    let over = level_db - THRESHOLD_DB;
-    let slope = 1.0 - 1.0 / RATIO;
-    if 2.0 * over < -KNEE_DB {
-        0.0
-    } else if 2.0 * over.abs() <= KNEE_DB {
-        slope * (over + KNEE_DB / 2.0).powi(2) / (2.0 * KNEE_DB)
-    } else {
-        slope * over
+impl Compression {
+    /// How many dB the gain must go down for a detected `level_db`.
+    fn reduction_for(&self, level_db: f32) -> f32 {
+        let over = level_db - self.threshold_db;
+        let slope = 1.0 - 1.0 / self.ratio;
+        if 2.0 * over < -self.knee_db {
+            0.0
+        } else if 2.0 * over.abs() <= self.knee_db {
+            slope * (over + self.knee_db / 2.0).powi(2) / (2.0 * self.knee_db)
+        } else {
+            slope * over
+        }
     }
 }
 
 impl Compressor {
-    /// A compressor for audio at `rate` Hz.
+    /// The soft compressor for audio at `rate` Hz.
     pub fn new(rate: u32) -> Self {
+        Self::with(rate, SOFT)
+    }
+
+    /// A compressor that does what `settings` say.
+    pub fn with(rate: u32, settings: Compression) -> Self {
         Self {
+            settings,
             mean_square: 0.0,
             reduction_db: 0.0,
             detector: coefficient(DETECTOR_SECONDS, rate),
-            attack: coefficient(ATTACK_SECONDS, rate),
-            release: coefficient(RELEASE_SECONDS, rate),
+            attack: coefficient(settings.attack_seconds, rate),
+            release: coefficient(settings.release_seconds, rate),
         }
     }
 
@@ -65,7 +88,7 @@ impl Compressor {
             self.mean_square += self.detector * (*sample * *sample - self.mean_square);
             // Scaled by 2 so that a sine reads as its peak level.
             let level_db = LOG10_TO_DB * (2.0 * self.mean_square + 1e-12).log10();
-            let wanted = reduction_for(level_db);
+            let wanted = self.settings.reduction_for(level_db);
             let coefficient = if wanted > self.reduction_db {
                 self.attack
             } else {

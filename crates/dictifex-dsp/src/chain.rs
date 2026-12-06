@@ -4,13 +4,14 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::biquad::{HighPass, BUTTERWORTH_Q};
-use crate::compressor::Compressor;
+use crate::compressor::{Compression, Compressor, SOFT};
 use crate::dereverb::EchoLevel;
 use crate::limiter::limit;
 use crate::loudness::{measure, true_peak_db, Loudness};
 use crate::noise_level::NoiseLevel;
 use crate::spectral_gate::{NoiseProfile, SpectralGate};
 use crate::target::{Target, TRUE_PEAK_MAX};
+use crate::voice::Character;
 
 /// Cut-off of the always-on high-pass filter.
 const HIGH_PASS_HZ: f32 = 80.0;
@@ -32,6 +33,8 @@ pub struct ChainSettings {
     pub noise: Option<NoiseLevel>,
     /// `None` leaves the room as it is.
     pub echo: Option<EchoLevel>,
+    /// `None` leaves the tone of the voice as it is.
+    pub character: Option<Character>,
     pub target: Target,
 }
 
@@ -79,7 +82,15 @@ pub fn run(
             .reverb()
             .process(&audio, rate, &mut |p| progress(0.40 + 0.30 * p), cancel)?;
     }
-    compress(&mut audio, rate, progress, cancel)?;
+    let tone = settings.character.map(Character::tone);
+    if let Some(tone) = &tone {
+        tone.equalize(&mut audio, rate);
+    }
+    let compression = tone.as_ref().map_or(SOFT, |tone| tone.compression);
+    compress(&mut audio, rate, compression, progress, cancel)?;
+    if let Some(tone) = &tone {
+        tone.de_ess(&mut audio, rate);
+    }
     let (samples, after, gain_capped) = level_and_limit(audio, rate, settings.target, cancel)?;
     progress(1.0);
     Ok(ChainOutput {
@@ -116,10 +127,11 @@ fn remove_noise(
 fn compress(
     audio: &mut [f32],
     rate: u32,
+    compression: Compression,
     progress: &mut dyn FnMut(f32),
     cancel: &AtomicBool,
 ) -> Result<(), String> {
-    let mut compressor = Compressor::new(rate);
+    let mut compressor = Compressor::with(rate, compression);
     let total = audio.len().max(1) as f32;
     let mut done = 0;
     for chunk in audio.chunks_mut(CHUNK) {
@@ -207,6 +219,7 @@ mod tests {
         ChainSettings {
             noise,
             echo: None,
+            character: None,
             target,
         }
     }

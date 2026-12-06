@@ -37,6 +37,7 @@ fn settings() -> ProcessSettings {
     ProcessSettings {
         noise: NoiseChoice::Medio,
         echo: EchoChoice::No,
+        character: CharacterChoice::Natural,
         volume: VolumeChoice::VozEnOff,
     }
 }

@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::choices::{EchoChoice, NoiseChoice, VolumeChoice};
+use crate::choices::{CharacterChoice, EchoChoice, NoiseChoice, VolumeChoice};
 use crate::local_date::LocalDateTime;
 use crate::texts::{edit, panel};
 
@@ -27,6 +27,7 @@ pub struct Take {
     pub recorded_at: LocalDateTime,
     pub noise: NoiseChoice,
     pub echo: EchoChoice,
+    pub character: CharacterChoice,
     pub volume: VolumeChoice,
     pub last_export: Option<ExportInfo>,
 }
@@ -48,6 +49,7 @@ impl Default for Take {
             },
             noise: NoiseChoice::default(),
             echo: EchoChoice::default(),
+            character: CharacterChoice::default(),
             volume: VolumeChoice::default(),
             last_export: None,
         }

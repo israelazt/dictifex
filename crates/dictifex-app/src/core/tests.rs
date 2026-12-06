@@ -356,6 +356,7 @@ fn the_echo_choice_is_kept_in_the_take_and_asks_for_a_new_clean_version() {
         dictifex_domain::choices::footer_summary(
             rig.core.model().noise,
             rig.core.model().echo,
+            rig.core.model().character,
             rig.core.model().volume
         ),
         "Ruido medio, eco medio, volumen para voz en off"
@@ -374,4 +375,29 @@ fn the_echo_can_be_removed_from_a_take_that_has_no_silence() {
     assert!(!rig.core.model().noise_available);
     rig.act(Action::SetEcho(EchoChoice::Suave));
     assert_eq!(rig.core.model().echo, EchoChoice::Suave);
+}
+
+#[test]
+fn the_character_of_the_voice_is_kept_in_the_take_and_named_in_the_summary() {
+    use dictifex_domain::choices::CharacterChoice;
+    let mut rig = Rig::new();
+    record_the_first_take(&mut rig);
+    rig.wait_for_clean();
+    assert_eq!(rig.core.model().character, CharacterChoice::Natural);
+    rig.act(Action::SetCharacter(CharacterChoice::Radio));
+    assert_eq!(rig.core.model().character, CharacterChoice::Radio);
+    assert_eq!(
+        rig.store.project().takes[0].character,
+        CharacterChoice::Radio
+    );
+    let model = rig.core.model();
+    assert_eq!(
+        dictifex_domain::choices::footer_summary(
+            model.noise,
+            model.echo,
+            model.character,
+            model.volume
+        ),
+        "Ruido medio, voz de radio, volumen para voz en off"
+    );
 }
