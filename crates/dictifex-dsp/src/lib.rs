@@ -5,7 +5,10 @@
 pub mod biquad;
 pub mod level;
 pub mod loudness;
+pub mod noise_level;
 pub mod silence;
+pub mod spectral_gate;
+pub mod stft;
 
 #[cfg(test)]
 mod testing;
