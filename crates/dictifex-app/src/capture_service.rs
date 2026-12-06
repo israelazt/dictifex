@@ -10,8 +10,10 @@ use dictifex_domain::meter::Meter;
 use dictifex_domain::ports::{Capture, CaptureEvent, CaptureInfo};
 use dictifex_dsp::level::peak_db;
 
-/// Packets the channel holds before the capture thread starts losing them.
-const CHANNEL_PACKETS: usize = 64;
+/// Packets the channel holds before the capture thread starts losing them: about 40 s of the
+/// usual 10 ms packets, so a window thread that stalls (dragging the window, a slow frame) does not
+/// cost audio.
+const CHANNEL_PACKETS: usize = 4096;
 /// The meter reports a change at most this often.
 const METER_EVERY_MS: u64 = 33;
 /// Samples of a block of 10 ms at 48 kHz, the unit of the meter.
@@ -167,11 +169,11 @@ mod tests {
     fn a_full_channel_counts_the_packets_it_lost() {
         let (mut service, fake) = service();
         service.open("mic").unwrap();
-        for _ in 0..70 {
+        for _ in 0..CHANNEL_PACKETS + 6 {
             fake.push(CaptureEvent::Samples(vec![0.0; 10]));
         }
         let drained = service.pump(0);
-        assert_eq!(drained.chunks.len(), 64);
+        assert_eq!(drained.chunks.len(), CHANNEL_PACKETS);
         assert_eq!(drained.discontinuities, 6);
     }
 
@@ -179,7 +181,7 @@ mod tests {
     fn a_lost_device_is_reported_even_if_the_channel_is_full() {
         let (mut service, fake) = service();
         service.open("mic").unwrap();
-        for _ in 0..70 {
+        for _ in 0..CHANNEL_PACKETS + 6 {
             fake.push(CaptureEvent::Samples(vec![0.0; 10]));
         }
         fake.push(CaptureEvent::Lost("desconectado".into()));

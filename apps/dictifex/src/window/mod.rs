@@ -147,7 +147,9 @@ impl App {
             measure: &*self.fonts,
             ui: &self.ui,
         };
+        let started = Instant::now();
         self.frame = view(self.core.model(), &cx);
+        let viewed = started.elapsed();
         if shown.renderer.is_none() {
             match hwnd(&shown.window).and_then(|h| {
                 WindowRenderer::new(h, size.width, size.height, Rc::clone(&self.fonts))
@@ -159,7 +161,12 @@ impl App {
         let Some(renderer) = shown.renderer.as_mut() else {
             return;
         };
-        match renderer.draw(&self.frame.list) {
+        let drawn = renderer.draw(&self.frame.list);
+        let total = started.elapsed();
+        if total > Duration::from_millis(25) {
+            log_warn!("slow frame: {viewed:?} building the view, {total:?} in all");
+        }
+        match drawn {
             Ok(()) => {
                 self.frames += 1;
                 if self.frames == 1 {
@@ -318,6 +325,11 @@ impl ApplicationHandler for App {
 impl App {
     fn moved(&mut self, position: PhysicalPosition<f64>) {
         let (x, y) = (position.x as i32, position.y as i32);
+        let before = self
+            .ui
+            .pointer
+            .and_then(|(px, py)| self.frame.target_at(px, py).cloned());
+        let after = self.frame.target_at(x, y).cloned();
         self.ui.pointer = Some((x, y));
         if let Some(window) = self.window() {
             let icon = input::resize_edge(window, x, y).map_or_else(
@@ -332,7 +344,10 @@ impl App {
             );
             window.set_cursor(icon);
         }
-        self.redraw();
+        // Only what is under the pointer changing is worth a new frame.
+        if before != after {
+            self.redraw();
+        }
     }
 
     fn key(&mut self, event_loop: &ActiveEventLoop, event: &winit::event::KeyEvent) {
