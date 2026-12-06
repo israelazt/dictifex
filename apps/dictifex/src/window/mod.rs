@@ -47,6 +47,8 @@ pub fn run() -> Result<(), String> {
         next_tick: Instant::now(),
         ticks: 0,
         frames: 0,
+        stats: Stats::new(),
+        last_tick: Instant::now(),
     };
     let result = events
         .run_app(&mut app)
@@ -88,6 +90,43 @@ struct App {
     next_tick: Instant,
     ticks: u64,
     frames: u64,
+    stats: Stats,
+    last_tick: Instant,
+}
+
+/// What the frames of the last seconds cost, written to the log while something moves.
+struct Stats {
+    since: Instant,
+    frames: u32,
+    worst: Duration,
+    spent: Duration,
+}
+
+impl Stats {
+    fn new() -> Self {
+        Self {
+            since: Instant::now(),
+            frames: 0,
+            worst: Duration::ZERO,
+            spent: Duration::ZERO,
+        }
+    }
+
+    fn add(&mut self, frame: Duration) {
+        self.frames += 1;
+        self.worst = self.worst.max(frame);
+        self.spent += frame;
+        if self.since.elapsed() >= Duration::from_secs(3) {
+            let secs = self.since.elapsed().as_secs_f32();
+            log_info!(
+                "{:.0} frames per second, {:?} on average and {:?} the worst",
+                self.frames as f32 / secs,
+                self.spent / self.frames.max(1),
+                self.worst
+            );
+            *self = Self::new();
+        }
+    }
 }
 
 fn hwnd(window: &Window) -> Result<isize, String> {
@@ -132,6 +171,11 @@ impl App {
     }
 
     fn paint(&mut self) {
+        // What moves by itself is brought up to date right before it is drawn.
+        if self.moving() && self.last_tick.elapsed() >= Duration::from_millis(8) {
+            self.tick();
+        }
+        let moving = self.moving();
         let Some(shown) = self.shown.as_mut() else {
             return;
         };
@@ -163,22 +207,32 @@ impl App {
         };
         let drawn = renderer.draw(&self.frame.list);
         let total = started.elapsed();
-        if total > Duration::from_millis(25) {
+        if moving {
+            self.stats.add(total);
+        }
+        if total > Duration::from_millis(40) {
             log_warn!("slow frame: {viewed:?} building the view, {total:?} in all");
         }
+        self.after_draw(drawn, (size.width, size.height));
+    }
+
+    /// Counts a frame, or throws the painter away when the system asks for a new one.
+    fn after_draw(&mut self, drawn: Result<(), String>, size: (u32, u32)) {
         match drawn {
             Ok(()) => {
                 self.frames += 1;
                 if self.frames == 1 {
-                    log_info!("first frame painted at {}x{}", size.width, size.height);
+                    log_info!("first frame painted at {}x{}", size.0, size.1);
                 }
             }
             Err(error) => {
                 if error != "recreate" {
                     log_warn!("a frame failed: {error}");
                 }
-                shown.renderer = None;
-                shown.window.request_redraw();
+                if let Some(shown) = self.shown.as_mut() {
+                    shown.renderer = None;
+                    shown.window.request_redraw();
+                }
             }
         }
     }
@@ -240,6 +294,7 @@ impl App {
     }
 
     fn tick(&mut self) {
+        self.last_tick = Instant::now();
         self.core.apply(Action::Tick);
         self.ticks += 1;
         // Anything that changes by itself repaints; a quiet window checks now and then.
@@ -283,8 +338,14 @@ impl ApplicationHandler for App {
     }
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
-        self.next_tick = Instant::now() + TICK;
-        event_loop.set_control_flow(ControlFlow::WaitUntil(self.next_tick));
+        if self.moving() {
+            // Drawing waits for the screen's refresh, which sets the pace: smooth, and idle between.
+            self.redraw();
+            event_loop.set_control_flow(ControlFlow::Poll);
+        } else {
+            self.next_tick = Instant::now() + TICK;
+            event_loop.set_control_flow(ControlFlow::WaitUntil(self.next_tick));
+        }
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _: WindowId, event: WindowEvent) {

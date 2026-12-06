@@ -169,6 +169,7 @@ fn open_stream(mic_id: &str) -> Result<Stream, String> {
         unsafe { client.SetClientProperties(&properties) }.map_err(failed("sin modo RAW"))?;
     }
     let device_rate = mix_rate(&client).unwrap_or(RATE);
+    let layout = mix_layout(&client);
     initialize(&client)?;
     let packet_ready = Event::new()?;
     // SAFETY: the stream was initialized to be driven by events; the event is kept
@@ -182,6 +183,9 @@ fn open_stream(mic_id: &str) -> Result<Stream, String> {
         dictifex_domain::log_info!(
             "capture open on {id}: device {device_rate} Hz, {RATE} Hz mono f32, raw {raw}"
         );
+        if let Some((channels, bits)) = layout {
+            dictifex_domain::log_info!("the device mixes {channels} channels at {bits} bits");
+        }
     }
     Ok(Stream {
         client,
@@ -230,6 +234,17 @@ fn initialize(client: &IAudioClient2) -> Result<(), String> {
         )
     }
     .map_err(failed("el formato no se acepta"))
+}
+
+/// The channels and bits of the device's own mix, for the log; `None` when it cannot be read.
+fn mix_layout(client: &IAudioClient2) -> Option<(u16, u16)> {
+    // SAFETY: a live client; the format it returns is ours to free.
+    let mix = unsafe { client.GetMixFormat() }.ok()?;
+    // SAFETY: a valid format until it is freed below. The structure is packed: read by value.
+    let format = unsafe { std::ptr::read_unaligned(mix) };
+    // SAFETY: allocated by GetMixFormat, freed once and not used after.
+    unsafe { CoTaskMemFree(Some(mix as *const _)) };
+    Some((format.nChannels, format.wBitsPerSample))
 }
 
 /// The rate of the device's own mix, for the report; `None` when it cannot be read.
