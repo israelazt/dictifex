@@ -39,6 +39,19 @@ pub fn measure(samples: &[f32], rate: u32) -> Result<Loudness, String> {
     })
 }
 
+/// The true peak alone, in dBTP: cheaper than [`measure`] when the loudness is not needed.
+pub fn true_peak_db(samples: &[f32], rate: u32) -> Result<f32, String> {
+    let mut meter = EbuR128::new(1, rate, Mode::TRUE_PEAK)
+        .map_err(|e| format!("ebur128 no pudo iniciarse: {e}"))?;
+    meter
+        .add_frames_f32(samples)
+        .map_err(|e| format!("ebur128 no pudo medir: {e}"))?;
+    let peak = meter
+        .true_peak(0)
+        .map_err(|e| format!("ebur128 no pudo dar el pico verdadero: {e}"))?;
+    Ok(db(peak as f32))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -56,6 +69,13 @@ mod tests {
     fn the_true_peak_of_a_full_scale_12_khz_sine_is_about_zero() {
         let m = measure(&sine(48_000, 12_000.0, 1.0, 2.0), 48_000).unwrap();
         assert!(m.true_peak_db.abs() < 0.5, "{m:?}");
+    }
+
+    #[test]
+    fn the_true_peak_alone_equals_the_one_of_the_full_measure() {
+        let tone = sine(48_000, 12_000.0, 0.8, 1.0);
+        let full = measure(&tone, 48_000).unwrap().true_peak_db;
+        assert_eq!(true_peak_db(&tone, 48_000).unwrap(), full);
     }
 
     #[test]

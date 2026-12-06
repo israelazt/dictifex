@@ -14,6 +14,11 @@ const ATTACK_SECONDS: f32 = 0.010;
 /// How fast the gain comes back when the level falls.
 const RELEASE_SECONDS: f32 = 0.120;
 
+/// 10 * log10: power ratio to dB.
+const LOG10_TO_DB: f32 = 10.0;
+/// dB to nepers (ln 10 / 20): `exp(db * DB_TO_NEPER)` is the amplitude ratio.
+const DB_TO_NEPER: f32 = std::f32::consts::LN_10 / 20.0;
+
 /// The compressor with its running state, so audio can be fed in pieces.
 #[derive(Debug, Clone)]
 pub struct Compressor {
@@ -59,7 +64,7 @@ impl Compressor {
         for sample in samples {
             self.mean_square += self.detector * (*sample * *sample - self.mean_square);
             // Scaled by 2 so that a sine reads as its peak level.
-            let level_db = 10.0 * (2.0 * self.mean_square + 1e-12).log10();
+            let level_db = LOG10_TO_DB * (2.0 * self.mean_square + 1e-12).log10();
             let wanted = reduction_for(level_db);
             let coefficient = if wanted > self.reduction_db {
                 self.attack
@@ -67,7 +72,7 @@ impl Compressor {
                 self.release
             };
             self.reduction_db += coefficient * (wanted - self.reduction_db);
-            *sample *= 10f32.powf(-self.reduction_db / 20.0);
+            *sample *= (-self.reduction_db * DB_TO_NEPER).exp();
         }
     }
 }

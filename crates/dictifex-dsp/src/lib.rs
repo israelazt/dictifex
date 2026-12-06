@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 pub mod biquad;
+pub mod chain;
 pub mod compressor;
 pub mod level;
 pub mod limiter;
@@ -11,6 +12,7 @@ pub mod noise_level;
 pub mod silence;
 pub mod spectral_gate;
 pub mod stft;
+pub mod target;
 
 #[cfg(test)]
 mod testing;
