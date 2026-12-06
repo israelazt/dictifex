@@ -76,6 +76,10 @@ pub mod edit {
     pub const NOISE_OFF_EXPLAINED: &str = "La toma queda tal como se grabó.";
     pub const NO_SILENCE: &str =
         "No hay silencio para aprender el ruido. Deja un segundo sin hablar al principio de la toma.";
+    pub const REMOVE_ECHO: &str = "Quitar eco";
+    pub const ECHO_OFF_EXPLAINED: &str = "No se toca la sala: la voz queda como se grabó.";
+    pub const ECHO_EXPLAINED: &str =
+        "Baja el eco de la sala que sigue a cada frase. Más fuerte puede sonar apagado.";
     pub const VOLUME: &str = "Volumen";
     pub const TARGET_VOICE: &str = "Voz en off";
     pub const TARGET_VIDEO: &str = "Vídeo";
@@ -110,6 +114,10 @@ pub mod edit {
         format!("{noise}, volumen para {target}")
     }
 
+    pub fn summary_with_echo(noise: &str, echo: &str, target: &str) -> String {
+        format!("{noise}, {echo}, volumen para {target}")
+    }
+
     pub fn calculating(percent: u32) -> String {
         format!("Calculando la versión limpia, {percent} %")
     }
@@ -132,6 +140,9 @@ pub mod summary {
     pub const NOISE_MEDIUM: &str = "Ruido medio";
     pub const NOISE_STRONG: &str = "Ruido fuerte";
     pub const NOISE_NONE: &str = "Sin quitar ruido";
+    pub const ECHO_SOFT: &str = "eco suave";
+    pub const ECHO_MEDIUM: &str = "eco medio";
+    pub const ECHO_STRONG: &str = "eco fuerte";
     pub const FOR_VOICE: &str = "voz en off";
     pub const FOR_VIDEO: &str = "vídeo";
     pub const FOR_BROADCAST: &str = "emisión";

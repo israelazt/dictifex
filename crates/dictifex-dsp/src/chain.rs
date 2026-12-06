@@ -1,10 +1,11 @@
-//! The whole "Limpio" chain, in the order of decision D8: high-pass, noise removal,
+//! The whole "Limpio" chain, in the order of decision D8: high-pass, noise removal, echo removal,
 //! compressor, gain to the target loudness and true-peak limiter.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::biquad::{HighPass, BUTTERWORTH_Q};
 use crate::compressor::Compressor;
+use crate::dereverb::EchoLevel;
 use crate::limiter::limit;
 use crate::loudness::{measure, true_peak_db, Loudness};
 use crate::noise_level::NoiseLevel;
@@ -29,6 +30,8 @@ const CHUNK: usize = 48_000;
 pub struct ChainSettings {
     /// `None` leaves the noise as it is.
     pub noise: Option<NoiseLevel>,
+    /// `None` leaves the room as it is.
+    pub echo: Option<EchoLevel>,
     pub target: Target,
 }
 
@@ -71,6 +74,11 @@ pub fn run(
         let sample = noise_sample.ok_or("falta la muestra de ruido")?;
         audio = remove_noise(&audio, rate, level, sample, progress, cancel)?;
     }
+    if let Some(level) = settings.echo {
+        audio = level
+            .reverb()
+            .process(&audio, rate, &mut |p| progress(0.40 + 0.30 * p), cancel)?;
+    }
     compress(&mut audio, rate, progress, cancel)?;
     let (samples, after, gain_capped) = level_and_limit(audio, rate, settings.target, cancel)?;
     progress(1.0);
@@ -82,7 +90,7 @@ pub fn run(
     })
 }
 
-/// Stage 2, from 5 % to 70 % of the progress.
+/// Stage 2, from 5 % to 40 % of the progress (the echo, if asked, takes up to 70 %).
 fn remove_noise(
     audio: &[f32],
     rate: u32,
@@ -99,7 +107,7 @@ fn remove_noise(
         audio,
         rate,
         &profile,
-        &mut |p| progress(0.05 + 0.65 * p),
+        &mut |p| progress(0.05 + 0.35 * p),
         cancel,
     )
 }
@@ -196,7 +204,11 @@ mod tests {
     }
 
     fn settings(noise: Option<NoiseLevel>, target: Target) -> ChainSettings {
-        ChainSettings { noise, target }
+        ChainSettings {
+            noise,
+            echo: None,
+            target,
+        }
     }
 
     fn run_simple(audio: &[f32], settings: &ChainSettings, sample: Option<&[f32]>) -> ChainOutput {

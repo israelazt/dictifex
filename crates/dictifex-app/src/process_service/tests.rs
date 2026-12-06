@@ -36,6 +36,7 @@ fn counting(runs: &Arc<AtomicUsize>) -> ChainFn {
 fn settings() -> ProcessSettings {
     ProcessSettings {
         noise: NoiseChoice::Medio,
+        echo: EchoChoice::No,
         volume: VolumeChoice::VozEnOff,
     }
 }

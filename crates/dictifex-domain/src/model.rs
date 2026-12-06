@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use crate::audio::SampleRange;
-use crate::choices::{NoiseChoice, VolumeChoice};
+use crate::choices::{EchoChoice, NoiseChoice, VolumeChoice};
 use crate::meter::Meter;
 use crate::modes::{Listen, Mode};
 use crate::peaks::Peaks;
@@ -73,6 +73,7 @@ pub struct Model {
     pub now_ms: u64,
     pub recording: Option<RecordingView>,
     pub noise: NoiseChoice,
+    pub echo: EchoChoice,
     pub volume: VolumeChoice,
     pub noise_range: Option<SampleRange>,
     pub noise_available: bool,

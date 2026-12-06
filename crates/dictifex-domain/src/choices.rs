@@ -45,6 +45,46 @@ impl NoiseChoice {
     }
 }
 
+/// How much echo of the room to remove (the "Quitar eco" card). It starts off: the voice is not
+/// touched unless the user asks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EchoChoice {
+    #[default]
+    No,
+    Suave,
+    Medio,
+    Fuerte,
+}
+
+impl EchoChoice {
+    pub const ALL: [Self; 4] = [Self::No, Self::Suave, Self::Medio, Self::Fuerte];
+
+    /// The text of its button (the same words as the noise strengths).
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::No => edit::NOISE_NO,
+            Self::Suave => edit::NOISE_SOFT,
+            Self::Medio => edit::NOISE_MEDIUM,
+            Self::Fuerte => edit::NOISE_STRONG,
+        }
+    }
+
+    /// The words of the footer summary; empty when nothing is removed.
+    pub fn summary(self) -> &'static str {
+        match self {
+            Self::No => "",
+            Self::Suave => summary::ECHO_SOFT,
+            Self::Medio => summary::ECHO_MEDIUM,
+            Self::Fuerte => summary::ECHO_STRONG,
+        }
+    }
+
+    pub fn removes_echo(self) -> bool {
+        self != Self::No
+    }
+}
+
 /// Where the audio is going (the "Volumen" card).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -96,8 +136,12 @@ impl VolumeChoice {
 }
 
 /// The footer summary, like "Ruido medio, volumen para voz en off".
-pub fn footer_summary(noise: NoiseChoice, volume: VolumeChoice) -> String {
-    edit::summary(noise.summary(), volume.summary())
+pub fn footer_summary(noise: NoiseChoice, echo: EchoChoice, volume: VolumeChoice) -> String {
+    if echo.removes_echo() {
+        edit::summary_with_echo(noise.summary(), echo.summary(), volume.summary())
+    } else {
+        edit::summary(noise.summary(), volume.summary())
+    }
 }
 
 #[cfg(test)]
@@ -123,11 +167,19 @@ mod tests {
     #[test]
     fn the_footer_summary_joins_both_choices() {
         assert_eq!(
-            footer_summary(NoiseChoice::Medio, VolumeChoice::VozEnOff),
+            footer_summary(NoiseChoice::Medio, EchoChoice::No, VolumeChoice::VozEnOff),
             "Ruido medio, volumen para voz en off"
         );
         assert_eq!(
-            footer_summary(NoiseChoice::No, VolumeChoice::Emision),
+            footer_summary(
+                NoiseChoice::Medio,
+                EchoChoice::Suave,
+                VolumeChoice::VozEnOff
+            ),
+            "Ruido medio, eco suave, volumen para voz en off"
+        );
+        assert_eq!(
+            footer_summary(NoiseChoice::No, EchoChoice::No, VolumeChoice::Emision),
             "Sin quitar ruido, volumen para emisión"
         );
     }

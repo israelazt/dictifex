@@ -44,6 +44,7 @@ fn main() {
     let silence = RATE as usize * 2;
     let settings = ChainSettings {
         noise: Some(NoiseLevel::Medio),
+        echo: None,
         target: Target::VozEnOff,
     };
     let started = Instant::now();

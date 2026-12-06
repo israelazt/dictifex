@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use dictifex_domain::choices::{NoiseChoice, VolumeChoice};
+use dictifex_domain::choices::{EchoChoice, NoiseChoice, VolumeChoice};
 use dictifex_domain::ports::Clock;
 
 use crate::console::Console;
@@ -32,6 +32,7 @@ pub enum Command {
         input: PathBuf,
         output: PathBuf,
         noise: NoiseChoice,
+        echo: EchoChoice,
         volume: VolumeChoice,
     },
 }
@@ -53,7 +54,7 @@ Uso:
                              Graba N segundos (10 por defecto)
   dictifex measure <archivo.wav>
                              Sonoridad, pico verdadero y primer silencio
-  dictifex process <entrada.wav> <salida.wav> [--noise no|suave|medio|fuerte] [--target voz|video|emision]
+  dictifex process <entrada.wav> <salida.wav> [--noise no|suave|medio|fuerte] [--echo no|suave|medio|fuerte] [--target voz|video|emision]
                              Limpia el ruido y deja el volumen en el objetivo
   dictifex status [--json]   Comprueba que la app funciona
   dictifex --version         Escribe la versión
@@ -104,8 +105,9 @@ impl Command {
                 input,
                 output,
                 noise,
+                echo,
                 volume,
-            } => Some(console.process(&input, &output, noise, volume)),
+            } => Some(console.process(&input, &output, noise, echo, volume)),
             _ => None,
         }
     }
@@ -195,36 +197,44 @@ fn parse_measure<'a>(mut args: impl Iterator<Item = &'a str>) -> Result<Command,
     }
 }
 
+/// The value of `option`, which must be one of `names`.
+fn named<'a, T: Copy>(
+    args: &mut impl Iterator<Item = &'a str>,
+    option: &str,
+    names: &[(&str, T)],
+) -> Result<T, String> {
+    let text = value_of(args, option)?;
+    names
+        .iter()
+        .find(|(name, _)| *name == text)
+        .map(|(_, value)| *value)
+        .ok_or_else(|| {
+            let all: Vec<&str> = names.iter().map(|(name, _)| *name).collect();
+            format!("{option} no entiende «{text}» ({})", all.join(", "))
+        })
+}
+
 fn parse_process<'a>(mut args: impl Iterator<Item = &'a str>) -> Result<Command, String> {
     let input = file_of(&mut args, "el archivo de entrada")?;
     let output = file_of(&mut args, "el archivo de salida")?;
-    let (mut noise, mut volume) = (NoiseChoice::Medio, VolumeChoice::VozEnOff);
+    let strengths = [("no", 0), ("suave", 1), ("medio", 2), ("fuerte", 3)];
+    let (mut noise, mut echo, mut volume) =
+        (NoiseChoice::Medio, EchoChoice::No, VolumeChoice::VozEnOff);
     while let Some(arg) = args.next() {
         match arg {
             "--noise" => {
-                noise = match value_of(&mut args, arg)? {
-                    "no" => NoiseChoice::No,
-                    "suave" => NoiseChoice::Suave,
-                    "medio" => NoiseChoice::Medio,
-                    "fuerte" => NoiseChoice::Fuerte,
-                    other => {
-                        return Err(format!(
-                            "--noise no entiende «{other}» (no, suave, medio o fuerte)"
-                        ))
-                    }
-                }
+                noise = NoiseChoice::ALL[named(&mut args, arg, &strengths)?];
+            }
+            "--echo" => {
+                echo = EchoChoice::ALL[named(&mut args, arg, &strengths)?];
             }
             "--target" => {
-                volume = match value_of(&mut args, arg)? {
-                    "voz" => VolumeChoice::VozEnOff,
-                    "video" => VolumeChoice::Video,
-                    "emision" => VolumeChoice::Emision,
-                    other => {
-                        return Err(format!(
-                            "--target no entiende «{other}» (voz, video o emision)"
-                        ))
-                    }
-                }
+                let targets = [
+                    ("voz", VolumeChoice::VozEnOff),
+                    ("video", VolumeChoice::Video),
+                    ("emision", VolumeChoice::Emision),
+                ];
+                volume = named(&mut args, arg, &targets)?;
             }
             other => return Err(format!("opción desconocida: {other}")),
         }
@@ -233,6 +243,7 @@ fn parse_process<'a>(mut args: impl Iterator<Item = &'a str>) -> Result<Command,
         input,
         output,
         noise,
+        echo,
         volume,
     })
 }
@@ -324,18 +335,21 @@ mod tests {
                 input: "in.wav".into(),
                 output: "out.wav".into(),
                 noise: NoiseChoice::Medio,
+                echo: EchoChoice::No,
                 volume: VolumeChoice::VozEnOff
             }
         );
         assert_eq!(
             Command::parse(&[
-                "process", "in.wav", "out.wav", "--noise", "fuerte", "--target", "emision"
+                "process", "in.wav", "out.wav", "--noise", "fuerte", "--echo", "medio", "--target",
+                "emision"
             ])
             .unwrap(),
             Command::Process {
                 input: "in.wav".into(),
                 output: "out.wav".into(),
                 noise: NoiseChoice::Fuerte,
+                echo: EchoChoice::Medio,
                 volume: VolumeChoice::Emision
             }
         );
@@ -354,6 +368,7 @@ mod tests {
         assert!(error(&["process", "in.wav"]).contains("salida"));
         assert!(error(&["process", "in.wav", "out.wav", "--noise", "mucho"]).contains("mucho"));
         assert!(error(&["process", "in.wav", "out.wav", "--target", "cine"]).contains("cine"));
+        assert!(error(&["process", "in.wav", "out.wav", "--echo", "mucho"]).contains("mucho"));
         assert!(error(&["devices", "--all"]).contains("--all"));
     }
 

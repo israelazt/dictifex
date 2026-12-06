@@ -5,7 +5,7 @@ use std::path::Path;
 use std::sync::atomic::AtomicBool;
 
 use dictifex_domain::audio::Audio;
-use dictifex_domain::choices::{NoiseChoice, VolumeChoice};
+use dictifex_domain::choices::{EchoChoice, NoiseChoice, VolumeChoice};
 use dictifex_domain::ports::{Capture, Clock, Exporter, Microphones, TakeFiles};
 use dictifex_domain::timecode;
 use dictifex_dsp::chain::{self, ChainSettings};
@@ -14,7 +14,7 @@ use dictifex_dsp::silence::first_silence;
 
 use crate::capture_service::CaptureService;
 use crate::command::Output;
-use crate::process_service::{noise_level, target};
+use crate::process_service::{echo_level, noise_level, target};
 
 /// The rate of everything the app records.
 const RATE: u32 = 48_000;
@@ -109,6 +109,7 @@ impl Console {
         input: &Path,
         output: &Path,
         noise: NoiseChoice,
+        echo: EchoChoice,
         volume: VolumeChoice,
     ) -> Output {
         let audio = match self.files.read(input) {
@@ -122,6 +123,7 @@ impl Console {
         let sample = range.map(|r| &audio.samples[r]);
         let settings = ChainSettings {
             noise: noise_level(noise),
+            echo: echo_level(echo),
             target: target(volume),
         };
         let result = chain::run(
@@ -353,6 +355,7 @@ mod tests {
             Path::new("voz.wav"),
             Path::new("limpia.wav"),
             NoiseChoice::Medio,
+            EchoChoice::No,
             VolumeChoice::VozEnOff,
         );
         assert!(out.ok, "{}", out.text);
@@ -378,6 +381,7 @@ mod tests {
             Path::new("ruidosa.wav"),
             Path::new("x.wav"),
             NoiseChoice::Fuerte,
+            EchoChoice::No,
             VolumeChoice::Video,
         );
         assert!(
@@ -390,6 +394,7 @@ mod tests {
             Path::new("ruidosa.wav"),
             Path::new("x.wav"),
             NoiseChoice::No,
+            EchoChoice::No,
             VolumeChoice::Video,
         );
         assert!(without.ok, "{}", without.text);

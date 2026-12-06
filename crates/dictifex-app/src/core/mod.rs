@@ -133,6 +133,7 @@ impl Core {
             Action::SetMicLevel(level) => self.set_mic_level(level),
             Action::OpenTake(id) => self.open_take(id),
             Action::SetNoise(choice) => self.set_noise(choice),
+            Action::SetEcho(choice) => self.set_echo(choice),
             Action::SetVolume(choice) => self.set_volume(choice),
             Action::SetListen(listen) => self.set_listen(listen),
             Action::TogglePlay => self.toggle_play(),

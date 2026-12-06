@@ -321,11 +321,13 @@ fn draw_edit(p: &mut Painter<'_>, model: &Model, l: &Layout) {
     let card_h = p.rem(tokens::CARD_H) - p.rem(0.25);
     let gap = p.rem(1.0);
     let volume = Rect::new(l.x0, l.limit - card_h, l.x1 - l.x0, card_h);
-    let noise = Rect::new(l.x0, volume.y - gap - card_h, volume.w, card_h);
+    let echo = Rect::new(l.x0, volume.y - gap - card_h, volume.w, card_h);
+    let noise = Rect::new(l.x0, echo.y - gap - card_h, volume.w, card_h);
     let wave_h = (noise.y - gap - l.wave_y).max(p.rem(tokens::WAVE_MIN_H));
     let card = Rect::new(l.x0, l.wave_y, volume.w, wave_h);
     wave::draw(p, card, &edit_wave(p, model, open, card));
     cards::draw_noise(p, model, noise);
+    cards::draw_echo(p, model, echo);
     cards::draw_volume(p, model, volume);
 }
 

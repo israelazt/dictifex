@@ -235,3 +235,16 @@ fn the_percentage_shown_is_the_level() {
         .iter()
         .any(|d| matches!(d, Draw::Text { text, .. } if text == "72 %")));
 }
+
+#[test]
+fn the_echo_card_offers_its_four_choices_even_without_a_noise_sample() {
+    use dictifex_domain::choices::EchoChoice;
+    let mut model = editing();
+    model.noise_available = false;
+    let found = actions(&frame(&model, &UiState::default()));
+    for choice in [EchoChoice::Suave, EchoChoice::Medio, EchoChoice::Fuerte] {
+        assert!(found.contains(&Action::SetEcho(choice)), "{choice:?}");
+    }
+    // The one that is chosen is not offered again.
+    assert!(!found.contains(&Action::SetEcho(EchoChoice::No)));
+}

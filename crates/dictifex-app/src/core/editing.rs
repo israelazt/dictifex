@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use dictifex_domain::choices::{NoiseChoice, VolumeChoice};
+use dictifex_domain::choices::{EchoChoice, NoiseChoice, VolumeChoice};
 use dictifex_domain::events::CleanResult;
 use dictifex_domain::local_date::recorded_phrase;
 use dictifex_domain::log_warn;
@@ -62,21 +62,27 @@ impl Core {
         self.model.too_quiet = false;
         self.model.noise_range = self.process.noise_range();
         self.model.noise_available = self.process.noise_available();
-        self.sync_choices(take.noise, take.volume);
+        self.sync_choices(take.noise, take.echo, take.volume);
         let now = self.now_ms();
         self.process.request_now(self.process_settings(), now);
         self.refresh_takes();
     }
 
-    fn sync_choices(&mut self, noise: NoiseChoice, volume: VolumeChoice) {
-        let settings = self.process.effective(ProcessSettings { noise, volume });
+    fn sync_choices(&mut self, noise: NoiseChoice, echo: EchoChoice, volume: VolumeChoice) {
+        let settings = self.process.effective(ProcessSettings {
+            noise,
+            echo,
+            volume,
+        });
         self.model.noise = settings.noise;
+        self.model.echo = settings.echo;
         self.model.volume = settings.volume;
     }
 
     fn process_settings(&self) -> ProcessSettings {
         ProcessSettings {
             noise: self.model.noise,
+            echo: self.model.echo,
             volume: self.model.volume,
         }
     }
@@ -93,6 +99,18 @@ impl Core {
         }
         self.save_project();
         self.model.noise = choice;
+        self.recalculate();
+    }
+
+    pub(super) fn set_echo(&mut self, choice: EchoChoice) {
+        let Some(id) = self.model.open.as_ref().map(|o| o.id) else {
+            return;
+        };
+        if let Some(take) = self.project.take_mut(id) {
+            take.echo = choice;
+        }
+        self.save_project();
+        self.model.echo = choice;
         self.recalculate();
     }
 

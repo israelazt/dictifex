@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use crate::testing::{signals, FakeStore, FakeTakeFiles, PlayerCall, Rig, NOW};
 use dictifex_domain::action::Action;
-use dictifex_domain::choices::{NoiseChoice, VolumeChoice};
+use dictifex_domain::choices::{EchoChoice, NoiseChoice, VolumeChoice};
 use dictifex_domain::modes::{Listen, Mode};
 use dictifex_domain::ports::CaptureEvent;
 use dictifex_domain::project::Project;
@@ -341,4 +341,37 @@ fn a_quiet_take_says_so_when_it_is_saved_and_a_normal_one_does_not() {
         normal.core.model().toast.as_ref().unwrap().text,
         "Toma 1 guardada"
     );
+}
+
+#[test]
+fn the_echo_choice_is_kept_in_the_take_and_asks_for_a_new_clean_version() {
+    let mut rig = Rig::new();
+    record_the_first_take(&mut rig);
+    rig.wait_for_clean();
+    assert_eq!(rig.core.model().echo, EchoChoice::No);
+    rig.act(Action::SetEcho(EchoChoice::Medio));
+    assert_eq!(rig.core.model().echo, EchoChoice::Medio);
+    assert_eq!(rig.store.project().takes[0].echo, EchoChoice::Medio);
+    assert_eq!(
+        dictifex_domain::choices::footer_summary(
+            rig.core.model().noise,
+            rig.core.model().echo,
+            rig.core.model().volume
+        ),
+        "Ruido medio, eco medio, volumen para voz en off"
+    );
+    rig.act(Action::SetEcho(EchoChoice::No));
+    assert_eq!(rig.store.project().takes[0].echo, EchoChoice::No);
+}
+
+#[test]
+fn the_echo_can_be_removed_from_a_take_that_has_no_silence() {
+    let mut rig = Rig::new();
+    rig.act(Action::StartRecording);
+    let loud: Vec<f32> = (0..96_000).map(|i| 0.4 * (i as f32 * 0.1).sin()).collect();
+    rig.speak(&loud);
+    rig.act(Action::StopRecording);
+    assert!(!rig.core.model().noise_available);
+    rig.act(Action::SetEcho(EchoChoice::Suave));
+    assert_eq!(rig.core.model().echo, EchoChoice::Suave);
 }

@@ -80,7 +80,7 @@ pub const CONTROL_H: f32 = 3.0;
 pub const FOOT_H: f32 = 6.0;
 pub const PANEL_W: f32 = 22.0;
 pub const OUTER: f32 = 2.0;
-pub const WAVE_MIN_H: f32 = 14.0;
+pub const WAVE_MIN_H: f32 = 10.0;
 pub const RULER_H: f32 = 2.0;
 pub const LISTEN_BTN_W: f32 = 9.0;
 pub const MIC_MIN_W: f32 = 16.0;
@@ -89,7 +89,7 @@ pub const METER_SEG_H: f32 = 2.0;
 /// The row of the input volume under the meter.
 pub const LEVEL_ROW_H: f32 = 3.0;
 pub const TOAST_TOP: f32 = 6.0;
-pub const CARD_H: f32 = 7.0;
+pub const CARD_H: f32 = 5.75;
 pub const ROW_H: f32 = 5.25;
 pub const WINDOW_BTN_W: f32 = 3.5;
 

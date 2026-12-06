@@ -7,11 +7,12 @@ use std::sync::mpsc::{channel, Receiver, TryRecvError};
 use std::sync::Arc;
 
 use dictifex_domain::audio::{Audio, SampleRange};
-use dictifex_domain::choices::{NoiseChoice, VolumeChoice};
+use dictifex_domain::choices::{EchoChoice, NoiseChoice, VolumeChoice};
 use dictifex_domain::events::{AppEvent, CleanResult};
 use dictifex_domain::peaks::Peaks;
 use dictifex_domain::{log_error, log_warn};
 use dictifex_dsp::chain::{self, ChainOutput, ChainSettings};
+use dictifex_dsp::dereverb::EchoLevel;
 use dictifex_dsp::noise_level::NoiseLevel;
 use dictifex_dsp::silence::first_silence;
 use dictifex_dsp::target::Target;
@@ -27,6 +28,7 @@ const CANCELLED: &str = "cancelado";
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ProcessSettings {
     pub noise: NoiseChoice,
+    pub echo: EchoChoice,
     pub volume: VolumeChoice,
 }
 
@@ -50,6 +52,15 @@ pub(crate) fn noise_level(choice: NoiseChoice) -> Option<NoiseLevel> {
         NoiseChoice::Suave => Some(NoiseLevel::Suave),
         NoiseChoice::Medio => Some(NoiseLevel::Medio),
         NoiseChoice::Fuerte => Some(NoiseLevel::Fuerte),
+    }
+}
+
+pub(crate) fn echo_level(choice: EchoChoice) -> Option<EchoLevel> {
+    match choice {
+        EchoChoice::No => None,
+        EchoChoice::Suave => Some(EchoLevel::Suave),
+        EchoChoice::Medio => Some(EchoLevel::Medio),
+        EchoChoice::Fuerte => Some(EchoLevel::Fuerte),
     }
 }
 
@@ -206,6 +217,7 @@ impl ProcessService {
             .map(|r| audio.samples[r.start..r.end.min(audio.len())].to_vec());
         let chain_settings = ChainSettings {
             noise: noise_level(settings.noise),
+            echo: echo_level(settings.echo),
             target: target(settings.volume),
         };
         let cancel = Arc::new(AtomicBool::new(false));

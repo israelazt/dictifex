@@ -1,7 +1,7 @@
 //! Everything the interface can ask for. The window turns clicks and keys into these; the
 //! core does what each one says (decisions live there, not in the window).
 
-use crate::choices::{NoiseChoice, VolumeChoice};
+use crate::choices::{EchoChoice, NoiseChoice, VolumeChoice};
 use crate::modes::{Listen, Mode};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -17,6 +17,7 @@ pub enum Action {
     SetMicLevel(f32),
     OpenTake(u32),
     SetNoise(NoiseChoice),
+    SetEcho(EchoChoice),
     SetVolume(VolumeChoice),
     SetListen(Listen),
     TogglePlay,

@@ -117,7 +117,7 @@ fn edit_foot(model: &Model) -> Foot {
     };
     let open = model.open.is_some();
     Foot {
-        summary: footer_summary(model.noise, model.volume),
+        summary: footer_summary(model.noise, model.echo, model.volume),
         summary_hint: hint,
         secondary: Button {
             glyph: if model.playing {

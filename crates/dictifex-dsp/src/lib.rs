@@ -5,6 +5,7 @@
 pub mod biquad;
 pub mod chain;
 pub mod compressor;
+pub mod dereverb;
 pub mod level;
 pub mod limiter;
 pub mod loudness;
