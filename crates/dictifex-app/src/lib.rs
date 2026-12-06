@@ -6,6 +6,7 @@
 
 pub mod capture_service;
 pub mod command;
+pub mod process_service;
 pub mod record_service;
 pub mod status;
 pub mod takes_service;

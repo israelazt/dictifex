@@ -34,6 +34,8 @@ pub enum AppEvent {
     /// The clean version is being computed, from 0.0 to 1.0.
     ProcessProgress(f32),
     ProcessDone(CleanResult),
+    /// The clean version could not be computed, and why.
+    ProcessFailed(String),
     /// The file name of an export that was written.
     Exported(String),
 }
