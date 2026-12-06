@@ -62,10 +62,11 @@ fn dependencies_of(krate: &str) -> Vec<String> {
 fn each_crate_depends_only_on_what_the_layers_allow() {
     // crate -> every dependency it may have. Dependencies go only downward:
     // domain <- platform, app <- the binary. A new one is added here with a reason.
-    let allowed: [(&str, &[&str]); 4] = [
+    let allowed: [(&str, &[&str]); 5] = [
         ("dictifex-domain", &["serde", "serde_json"]),
         ("dictifex-platform", &["dictifex-domain", "windows"]),
-        ("dictifex-app", &["dictifex-domain"]),
+        ("dictifex-dsp", &["rustfft", "ebur128"]),
+        ("dictifex-app", &["dictifex-domain", "dictifex-dsp"]),
         (
             "dictifex",
             &["dictifex-domain", "dictifex-platform", "dictifex-app"],

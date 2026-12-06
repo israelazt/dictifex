@@ -1,0 +1,14 @@
+[package]
+name = "dictifex-dsp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+# The signal chain of Dictifex: pure functions over `f32` samples, no project crate,
+# no Windows, no disk. Everything here is tested with synthetic signals.
+[dependencies]
+rustfft.workspace = true
+ebur128.workspace = true

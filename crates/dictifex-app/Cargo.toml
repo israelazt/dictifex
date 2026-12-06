@@ -10,3 +10,4 @@ workspace = true
 # The services of Dictifex, working only against the domain's ports.
 [dependencies]
 dictifex-domain = { path = "../dictifex-domain" }
+dictifex-dsp = { path = "../dictifex-dsp" }
