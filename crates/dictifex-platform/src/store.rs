@@ -124,10 +124,12 @@ mod tests {
         assert_eq!(store.load_settings().unwrap(), settings);
         assert_eq!(store.load_project().unwrap(), project);
         let names = |dir: &Path| {
-            fs::read_dir(dir)
+            let mut names: Vec<_> = fs::read_dir(dir)
                 .unwrap()
                 .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
-                .collect::<Vec<_>>()
+                .collect();
+            names.sort();
+            names
         };
         assert_eq!(
             names(&folder.path().join("data")),
