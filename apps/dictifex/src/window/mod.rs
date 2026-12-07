@@ -29,6 +29,10 @@ use winit::window::{CursorIcon, Window, WindowId};
 
 /// How often the core is ticked while something moves: about 30 times a second (V19).
 const TICK: Duration = Duration::from_millis(33);
+/// The time between two frames while something moves.
+const FRAME: Duration = Duration::from_millis(16);
+/// The same in the record mode.
+const RECORD_FRAME: Duration = Duration::from_millis(33);
 /// Two clicks on the bar this close in time maximize the window.
 const DOUBLE_CLICK: Duration = Duration::from_millis(400);
 
@@ -52,6 +56,7 @@ pub fn run() -> Result<(), String> {
         frames: 0,
         stats: parts::Stats::new(),
         last_tick: Instant::now(),
+        last_paint: Instant::now(),
     };
     let result = events
         .run_app(&mut app)
@@ -81,6 +86,8 @@ struct App {
     frames: u64,
     stats: parts::Stats,
     last_tick: Instant,
+    /// When the last frame was started.
+    last_paint: Instant,
 }
 
 fn hwnd(window: &Window) -> Result<isize, String> {
@@ -129,6 +136,7 @@ impl App {
     }
 
     fn paint(&mut self) {
+        self.last_paint = Instant::now();
         // What moves by itself is brought up to date right before it is drawn.
         if self.moving() && self.last_tick.elapsed() >= Duration::from_millis(8) {
             self.tick();
@@ -309,9 +317,19 @@ impl ApplicationHandler for App {
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         if self.moving() {
-            // Drawing waits for the screen's refresh, which sets the pace: smooth, and idle between.
-            self.redraw();
-            event_loop.set_control_flow(ControlFlow::Poll);
+            // Sixty frames a second are as smooth as the meter and the wave can show; a screen of
+            // 144 Hz would cost more than twice as much for nothing.
+            // The meter and the growing wave ask for 30 a second at most (V19).
+            let wait = if self.core.model().mode == Mode::Grabar {
+                RECORD_FRAME
+            } else {
+                FRAME
+            };
+            let next = self.last_paint + wait;
+            if Instant::now() >= next {
+                self.redraw();
+            }
+            event_loop.set_control_flow(ControlFlow::WaitUntil(next));
         } else {
             self.next_tick = Instant::now() + TICK;
             event_loop.set_control_flow(ControlFlow::WaitUntil(self.next_tick));
