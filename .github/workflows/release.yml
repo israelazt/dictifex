@@ -1,0 +1,36 @@
+name: Release
+
+# A tag v<version> publishes that version: the zip of the install contract and its .sha256.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Check
+        run: powershell -File tools/check.ps1
+      # Fails when the tag is not "v" + the version of the project.
+      - name: Package
+        shell: powershell
+        run: powershell -File tools/package.ps1 -Version $env:GITHUB_REF_NAME.Substring(1)
+      - name: Install check
+        run: powershell -File tools/check_install.ps1
+      - name: Publish
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = "dist/dictifex-$($env:GITHUB_REF_NAME.Substring(1))-windows-x86_64.zip"
+          gh release create $env:GITHUB_REF_NAME $zip "$zip.sha256" --verify-tag --title "Dictifex $env:GITHUB_REF_NAME" --generate-notes
