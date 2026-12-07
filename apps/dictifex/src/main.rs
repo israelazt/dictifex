@@ -14,23 +14,28 @@ fn main() {
         WasapiMicrophones,
     };
 
-    install_stderr_log();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let command = match Command::parse(&args) {
         Ok(command) => command,
         Err(error) => {
+            install_stderr_log();
             dictifex_domain::log_error!("{error}");
             std::process::exit(2);
         }
     };
     if matches!(command, Command::Window) {
-        dictifex_platform::install_stderr_log();
+        // The window leaves its log in the data folder; the console commands only talk.
+        match dictifex_platform::data_folder() {
+            Ok(folder) => dictifex_platform::install_file_log(&folder),
+            Err(_) => install_stderr_log(),
+        }
         if let Err(error) = window::run() {
             dictifex_domain::log_error!("{error}");
             std::process::exit(1);
         }
         return;
     }
+    install_stderr_log();
     if command.needs_audio() {
         let mut console = Console::new(
             Box::new(WasapiMicrophones::new()),
