@@ -25,6 +25,10 @@ pub enum Action {
     Seek(usize),
     Export,
     TogglePanel,
+    /// The window is closing at this size, in logical pixels: it is remembered.
+    WindowClosed {
+        size: (u32, u32),
+    },
     StartRename(u32),
     CommitRename(String),
     CancelRename,

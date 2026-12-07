@@ -135,6 +135,10 @@ impl Core {
             Action::SelectMic(id) => self.select_mic(&id),
             Action::SetMicLevel(level) => self.set_mic_level(level),
             Action::OpenTake(id) => self.open_take(id),
+            Action::WindowClosed { size } => {
+                self.settings.window_size = Some(size);
+                self.save_settings();
+            }
             Action::SetNoise(choice) => self.set_noise(choice),
             Action::SetEcho(choice) => self.set_echo(choice),
             Action::SetCharacter(choice) => self.set_character(choice),
@@ -171,6 +175,11 @@ impl Core {
         if let Err(error) = self.store.save_project(&self.project) {
             log_warn!("no se pudo guardar el proyecto: {error}");
         }
+    }
+
+    /// The size the window was last closed at, if there is one.
+    pub fn saved_window_size(&self) -> Option<(u32, u32)> {
+        self.settings.window_size
     }
 
     fn save_settings(&mut self) {

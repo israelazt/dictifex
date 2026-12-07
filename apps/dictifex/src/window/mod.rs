@@ -11,6 +11,7 @@ use dictifex_app::core::Core;
 use dictifex_domain::action::Action;
 use dictifex_domain::draw::Rect;
 use dictifex_domain::modes::Mode;
+use dictifex_domain::settings::MIN_WINDOW;
 use dictifex_domain::{log_error, log_info, log_warn};
 use dictifex_platform::{Fonts, WindowRenderer};
 use dictifex_ui::{
@@ -250,6 +251,9 @@ impl App {
         if self.core.model().recording.is_some() {
             self.core.apply(Action::StopRecording);
         }
+        if let Some(size) = self.window().and_then(parts::remembered_size) {
+            self.core.apply(Action::WindowClosed { size });
+        }
         event_loop.exit();
     }
 
@@ -269,10 +273,14 @@ impl ApplicationHandler for App {
         if self.shown.is_some() {
             return;
         }
+        let (width, height) = parts::first_size(event_loop, self.core.saved_window_size());
         let attributes = Window::default_attributes()
             .with_title("Dictifex")
-            .with_inner_size(LogicalSize::new(1440.0, 900.0))
-            .with_min_inner_size(LogicalSize::new(960.0, 600.0))
+            .with_inner_size(LogicalSize::new(f64::from(width), f64::from(height)))
+            .with_min_inner_size(LogicalSize::new(
+                f64::from(MIN_WINDOW.0),
+                f64::from(MIN_WINDOW.1),
+            ))
             .with_decorations(false)
             .with_undecorated_shadow(true)
             .with_visible(true);

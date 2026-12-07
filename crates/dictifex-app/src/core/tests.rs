@@ -493,3 +493,12 @@ fn opening_another_take_while_one_is_being_read_keeps_only_the_last() {
     rig.wait_for_load();
     assert_eq!(rig.core.model().open.as_ref().unwrap().id, 2);
 }
+
+#[test]
+fn the_size_the_window_closed_at_is_saved_and_comes_back() {
+    let mut rig = Rig::new();
+    assert_eq!(rig.core.saved_window_size(), None);
+    rig.act(Action::WindowClosed { size: (1200, 700) });
+    assert_eq!(rig.core.saved_window_size(), Some((1200, 700)));
+    assert_eq!(rig.store.settings().window_size, Some((1200, 700)));
+}

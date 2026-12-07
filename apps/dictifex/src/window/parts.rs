@@ -5,10 +5,13 @@ use std::time::{Duration, Instant};
 
 use dictifex_app::core::Ports;
 use dictifex_domain::log_info;
+use dictifex_domain::settings::initial_window;
 use dictifex_platform::{
     data_folder, HoundExporter, HoundTakeFiles, JsonProjectStore, SystemClock, WasapiCapture,
     WasapiMicLevel, WasapiMicrophones, WasapiPlayer, WindowsLocalTime, WindowsSaveDialog,
 };
+use winit::event_loop::ActiveEventLoop;
+use winit::window::Window;
 
 /// The real adapters of every port.
 pub fn ports() -> Result<Ports, String> {
@@ -60,4 +63,26 @@ impl Stats {
             *self = Self::new();
         }
     }
+}
+
+/// The size the window opens with: the saved one, kept inside the main screen (decision C8).
+pub fn first_size(event_loop: &ActiveEventLoop, saved: Option<(u32, u32)>) -> (u32, u32) {
+    // The screen without the task bar is not known here; the whole screen is close enough.
+    let screen = event_loop
+        .primary_monitor()
+        .map_or((u32::MAX, u32::MAX), |monitor| {
+            let size = monitor.size().to_logical::<f64>(monitor.scale_factor());
+            (size.width as u32, size.height as u32)
+        });
+    initial_window(saved, screen)
+}
+
+/// The size to remember when the window closes; `None` when it is maximized or minimized, which
+/// say nothing about how big the user wants it.
+pub fn remembered_size(window: &Window) -> Option<(u32, u32)> {
+    if window.is_maximized() || window.is_minimized().unwrap_or(false) {
+        return None;
+    }
+    let size = window.inner_size().to_logical::<f64>(window.scale_factor());
+    Some((size.width.round() as u32, size.height.round() as u32))
 }
