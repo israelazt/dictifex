@@ -6,8 +6,10 @@ use std::sync::atomic::AtomicBool;
 use std::time::Instant;
 
 use dictifex_dsp::chain::{run, ChainSettings};
+use dictifex_dsp::dereverb::EchoLevel;
 use dictifex_dsp::noise_level::NoiseLevel;
 use dictifex_dsp::target::Target;
+use dictifex_dsp::voice::Character;
 
 const RATE: u32 = 48_000;
 const MINUTES: usize = 10;
@@ -39,41 +41,51 @@ fn synthetic_voice() -> Vec<f32> {
         .collect()
 }
 
+/// One case: the chain over ten minutes, timed.
+fn time_case(name: &str, audio: &[f32], settings: &ChainSettings) {
+    let silence = RATE as usize * 2;
+    let started = Instant::now();
+    let out = run(
+        audio,
+        RATE,
+        settings,
+        Some(&audio[..silence - RATE as usize / 2]),
+        &mut |_| {},
+        &AtomicBool::new(false),
+    );
+    let seconds = started.elapsed().as_secs_f32();
+    match out {
+        Ok(o) => println!(
+            "{name:<34} {seconds:>5.2} s  ({:.1} LUFS, {:.1} dBTP)",
+            o.after.integrated_lufs, o.after.true_peak_db
+        ),
+        Err(e) => println!("{name}: error {e}"),
+    }
+}
+
 fn main() {
     let audio = synthetic_voice();
-    let silence = RATE as usize * 2;
-    let settings = ChainSettings {
+    let base = ChainSettings {
         noise: Some(NoiseLevel::Medio),
         echo: None,
         character: None,
         target: Target::VozEnOff,
     };
-    let started = Instant::now();
-    let mut marks: Vec<(f32, f32)> = Vec::new();
-    let out = run(
-        &audio,
-        RATE,
-        &settings,
-        Some(&audio[..silence - RATE as usize / 2]),
-        &mut |p| marks.push((p, started.elapsed().as_secs_f32())),
-        &AtomicBool::new(false),
-    );
-    let elapsed = started.elapsed();
-    // Time at which each stage reported its first progress (the stage before it ended).
-    for edge in [0.05_f32, 0.0501, 0.70, 0.80, 1.0] {
-        if let Some((p, at)) = marks.iter().find(|(p, _)| *p >= edge) {
-            println!("progress {p:.2} at {at:.2} s");
-        }
-    }
-    match out {
-        Ok(o) => println!(
-            "{MINUTES} min in {:.2} s; {:.1} LUFS -> {:.1} LUFS, {:.1} dBTP, capped: {}",
-            elapsed.as_secs_f32(),
-            o.before.integrated_lufs,
-            o.after.integrated_lufs,
-            o.after.true_peak_db,
-            o.gain_capped
-        ),
-        Err(e) => println!("error: {e}"),
-    }
+    println!("{MINUTES} min, release:");
+    time_case("noise (Medio)", &audio, &base);
+    let echo = ChainSettings {
+        echo: Some(EchoLevel::Medio),
+        ..base
+    };
+    time_case("noise + echo (Medio)", &audio, &echo);
+    let warm = ChainSettings {
+        character: Some(Character::Calida),
+        ..echo
+    };
+    time_case("noise + echo + Calida", &audio, &warm);
+    let radio = ChainSettings {
+        character: Some(Character::Radio),
+        ..echo
+    };
+    time_case("noise + echo + Radio", &audio, &radio);
 }

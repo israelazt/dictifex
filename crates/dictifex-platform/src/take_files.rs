@@ -297,7 +297,9 @@ mod tests {
                 std::thread::sleep(std::time::Duration::from_millis(1));
             }
             if n % 100 == 99 {
-                writer.flush().unwrap();
+                while writer.flush().is_err() {
+                    std::thread::sleep(std::time::Duration::from_millis(1));
+                }
             }
         }
         let done = writer.finish().unwrap();
@@ -325,6 +327,33 @@ mod tests {
         );
         assert_eq!(in_place.len(), 3 * 48_000 * 3 + 68);
         assert!(in_place == threaded, "the two files differ");
+    }
+
+    /// What opening a take costs: reading the WAV and building its peaks (`TakesService::open`).
+    /// `cargo test --release -p dictifex-platform opening_ten -- --ignored --nocapture`
+    #[test]
+    #[ignore = "a measure, not a test"]
+    fn opening_ten_minutes_takes_how_long() {
+        let folder = TestFolder::new("wav-open-ten");
+        let path = folder.path().join("long.wav");
+        let mut files = HoundTakeFiles::new();
+        let mut writer = files.begin(&path).unwrap();
+        let block = tone(480);
+        for _ in 0..60_000 {
+            while writer.append(&block).is_err() {
+                std::thread::sleep(std::time::Duration::from_millis(1));
+            }
+        }
+        writer.finish().unwrap();
+        let started = std::time::Instant::now();
+        let audio = files.read(&path).unwrap();
+        let read = started.elapsed();
+        let peaks = dictifex_domain::peaks::Peaks::build(&audio.samples);
+        println!(
+            "read {read:?}, with peaks {:?} ({} peaks)",
+            started.elapsed(),
+            peaks.len()
+        );
     }
 
     /// `cargo test --release -p dictifex-platform ten_minutes -- --ignored --nocapture`

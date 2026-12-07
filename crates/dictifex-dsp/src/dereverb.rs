@@ -54,6 +54,59 @@ impl EchoLevel {
     }
 }
 
+/// The echo removal over one frame at a time: what [`Reverb::process`] does to each spectrum, so
+/// that the chain can apply it in the same pass as the noise removal.
+pub(crate) struct EchoFilter {
+    fade: f32,
+    floor: f32,
+    strength: f32,
+    /// `None` leaves the gain of each frame as it came (to compare in the tests).
+    fall: Option<f32>,
+    history: Vec<Vec<f32>>,
+    power: Vec<f32>,
+    gain: Vec<f32>,
+}
+
+impl EchoFilter {
+    pub(crate) fn new(reverb: &Reverb, rate: u32, release_seconds: Option<f32>) -> Self {
+        let hop_seconds = HOP as f32 / rate as f32;
+        let half = FRAME / 2;
+        Self {
+            // Power left after DELAY_FRAMES hops of a tail that falls 60 dB in rt60 seconds.
+            fade: 10f32.powf(-6.0 * DELAY_FRAMES as f32 * hop_seconds / reverb.rt60_seconds),
+            floor: 10f32.powf(-reverb.reduction_db / 20.0),
+            strength: reverb.strength,
+            fall: release_seconds.map(|seconds| (-hop_seconds / seconds).exp()),
+            history: vec![vec![0.0_f32; half + 1]; DELAY_FRAMES + 1],
+            power: vec![0.0_f32; half + 1],
+            gain: vec![1.0_f32; half + 1],
+        }
+    }
+
+    /// Turns down what is only the tail of an earlier sound in the frame number `index`.
+    pub(crate) fn apply(&mut self, index: usize, spectrum: &mut [Complex<f32>]) {
+        let half = FRAME / 2;
+        for (p, bin) in self.power.iter_mut().zip(spectrum.iter()) {
+            *p = bin.norm_sqr();
+        }
+        // The tail that is still sounding: the power of DELAY_FRAMES ago, faded.
+        let earlier = &self.history[(index + 1) % (DELAY_FRAMES + 1)];
+        for (k, g) in self.gain.iter_mut().enumerate() {
+            let now = smoothed(&self.power, k);
+            let late = self.fade * smoothed(earlier, k) * self.strength;
+            let kept = if now > 0.0 { 1.0 - late / now } else { 1.0 };
+            let raw = kept.max(self.floor * self.floor).sqrt();
+            // `g` still holds the gain of the frame before.
+            *g = self.fall.map_or(raw, |fall| raw.max(*g * fall));
+        }
+        for (k, bin) in spectrum.iter_mut().enumerate() {
+            *bin *= self.gain[if k <= half { k } else { FRAME - k }];
+        }
+        // What was heard is remembered before it was turned down: the tail is of the sound.
+        self.history[index % (DELAY_FRAMES + 1)].copy_from_slice(&self.power);
+    }
+}
+
 impl Reverb {
     /// Removes the echo of `input` (audio at `rate` Hz). The output has the input's length.
     pub fn process(
@@ -66,8 +119,7 @@ impl Reverb {
         self.process_with(Some(RELEASE_SECONDS), input, rate, progress, cancel)
     }
 
-    /// [`Reverb::process`] with the release of the gain chosen; `None` leaves the gain of each
-    /// frame as it came (to compare in the tests).
+    /// [`Reverb::process`] with the release of the gain chosen.
     fn process_with(
         &self,
         release_seconds: Option<f32>,
@@ -76,16 +128,8 @@ impl Reverb {
         progress: &mut dyn FnMut(f32),
         cancel: &AtomicBool,
     ) -> Result<Vec<f32>, String> {
-        let hop_seconds = HOP as f32 / rate as f32;
-        // Power left after DELAY_FRAMES hops of a tail that falls 60 dB in rt60 seconds.
-        let fade = 10f32.powf(-6.0 * DELAY_FRAMES as f32 * hop_seconds / self.rt60_seconds);
-        let floor = 10f32.powf(-self.reduction_db / 20.0);
-        let fall = release_seconds.map(|seconds| (-hop_seconds / seconds).exp());
-        let half = FRAME / 2;
         let total = Stft::frame_count(input.len());
-        let mut history = vec![vec![0.0_f32; half + 1]; DELAY_FRAMES + 1];
-        let mut power = vec![0.0_f32; half + 1];
-        let mut gain = vec![1.0_f32; half + 1];
+        let mut filter = EchoFilter::new(self, rate, release_seconds);
         let mut edit = |index: usize, spectrum: &mut [Complex<f32>]| {
             if index.is_multiple_of(CANCEL_EVERY) {
                 if cancel.load(Ordering::Relaxed) {
@@ -93,29 +137,17 @@ impl Reverb {
                 }
                 progress(index as f32 / total as f32);
             }
-            for (p, bin) in power.iter_mut().zip(spectrum.iter()) {
-                *p = bin.norm_sqr();
-            }
-            // The tail that is still sounding: the power of DELAY_FRAMES ago, faded.
-            let earlier = &history[(index + 1) % (DELAY_FRAMES + 1)];
-            for (k, g) in gain.iter_mut().enumerate() {
-                let now = smoothed(&power, k);
-                let late = fade * smoothed(earlier, k) * self.strength;
-                let kept = if now > 0.0 { 1.0 - late / now } else { 1.0 };
-                let raw = kept.max(floor * floor).sqrt();
-                // `g` still holds the gain of the frame before.
-                *g = fall.map_or(raw, |fall| raw.max(*g * fall));
-            }
-            for (k, bin) in spectrum.iter_mut().enumerate() {
-                *bin *= gain[if k <= half { k } else { FRAME - k }];
-            }
-            // What was heard is remembered before it was turned down: the tail is of the sound.
-            history[index % (DELAY_FRAMES + 1)].copy_from_slice(&power);
+            filter.apply(index, spectrum);
             Ok(())
         };
         let output = Stft::new().process(input, &mut edit)?;
         progress(1.0);
         Ok(output)
+    }
+
+    /// The filter of a frame, with the release of [`Reverb::process`].
+    pub(crate) fn filter(&self, rate: u32) -> EchoFilter {
+        EchoFilter::new(self, rate, Some(RELEASE_SECONDS))
     }
 }
 

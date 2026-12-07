@@ -5,13 +5,16 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use rustfft::num_complex::Complex;
+
 use crate::biquad::{HighPass, BUTTERWORTH_Q};
 use crate::compressor::{Compression, Compressor, SOFT};
 use crate::dereverb::EchoLevel;
 use crate::limiter::limit;
-use crate::loudness::{measure, true_peak_db, Loudness};
+use crate::loudness::{integrated_lufs, levels, measure, true_peak_db, Loudness};
 use crate::noise_level::NoiseLevel;
 use crate::spectral_gate::{NoiseProfile, SpectralGate};
+use crate::stft::Stft;
 use crate::target::{Target, TRUE_PEAK_MAX};
 use crate::voice::Character;
 
@@ -31,6 +34,8 @@ const PEAK_PASSES: usize = 3;
 const LOUDNESS_TOLERANCE: f32 = 0.5;
 /// Samples handled between two looks at the cancel flag.
 const CHUNK: usize = 48_000;
+/// Frames of the transform between two looks at the cancel flag.
+const CANCEL_EVERY: usize = 256;
 
 /// What the user chose.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -79,15 +84,19 @@ pub fn run(
     HighPass::new(rate, HIGH_PASS_HZ, BUTTERWORTH_Q).process(&mut audio);
     progress(0.05);
     check(cancel)?;
-    if let Some(level) = settings.noise {
-        let sample = noise_sample.ok_or("falta la muestra de ruido")?;
-        audio = remove_noise(&audio, rate, level, sample, progress, cancel)?;
-    }
-    if let Some(level) = settings.echo {
-        audio = level
-            .reverb()
-            .process(&audio, rate, &mut |p| progress(0.40 + 0.30 * p), cancel)?;
-    }
+    let sample = || noise_sample.ok_or("falta la muestra de ruido");
+    audio = match (settings.noise, settings.echo) {
+        // Both work on the spectrum, so one pass of the transform does for the two.
+        (Some(noise), Some(echo)) => {
+            remove_noise_and_echo(&audio, rate, (noise, echo), sample()?, progress, cancel)?
+        }
+        (Some(noise), None) => remove_noise(&audio, rate, noise, sample()?, progress, cancel)?,
+        (None, Some(echo)) => {
+            echo.reverb()
+                .process(&audio, rate, &mut |p| progress(0.40 + 0.30 * p), cancel)?
+        }
+        (None, None) => audio,
+    };
     let pre_db = reference_gain(&audio, rate)?;
     if pre_db != 0.0 {
         audio = scaled(&audio, pre_db);
@@ -114,11 +123,11 @@ pub fn run(
 
 /// The gain that takes `audio` to the reference level, 0 when its loudness cannot be measured.
 fn reference_gain(audio: &[f32], rate: u32) -> Result<f32, String> {
-    let heard = measure(audio, rate)?;
-    if !heard.integrated_lufs.is_finite() {
+    let heard = integrated_lufs(audio, rate)?;
+    if !heard.is_finite() {
         return Ok(0.0);
     }
-    Ok((REFERENCE_LUFS - heard.integrated_lufs).clamp(-MAX_GAIN_DB, MAX_GAIN_DB))
+    Ok((REFERENCE_LUFS - heard).clamp(-MAX_GAIN_DB, MAX_GAIN_DB))
 }
 
 /// Stage 2, from 5 % to 40 % of the progress (the echo, if asked, takes up to 70 %).
@@ -130,9 +139,7 @@ fn remove_noise(
     progress: &mut dyn FnMut(f32),
     cancel: &AtomicBool,
 ) -> Result<Vec<f32>, String> {
-    let mut filtered = sample.to_vec();
-    HighPass::new(rate, HIGH_PASS_HZ, BUTTERWORTH_Q).process(&mut filtered);
-    let profile = NoiseProfile::from(&filtered, rate)?;
+    let profile = noise_profile(sample, rate)?;
     let gate = SpectralGate::from(level.gate());
     gate.process(
         audio,
@@ -141,6 +148,39 @@ fn remove_noise(
         &mut |p| progress(0.05 + 0.35 * p),
         cancel,
     )
+}
+
+/// Stages 2 and 3 in one pass of the transform, from 5 % to 70 % of the progress: the noise is
+/// turned down and then the echo, on the same spectrum of each frame.
+fn remove_noise_and_echo(
+    audio: &[f32],
+    rate: u32,
+    (noise, echo): (NoiseLevel, EchoLevel),
+    sample: &[f32],
+    progress: &mut dyn FnMut(f32),
+    cancel: &AtomicBool,
+) -> Result<Vec<f32>, String> {
+    let profile = noise_profile(sample, rate)?;
+    let mut gate = SpectralGate::from(noise.gate()).filter(&profile, rate);
+    let mut room = echo.reverb().filter(rate);
+    let total = Stft::frame_count(audio.len());
+    let mut edit = |index: usize, spectrum: &mut [Complex<f32>]| {
+        if index.is_multiple_of(CANCEL_EVERY) {
+            check(cancel)?;
+            progress(0.05 + 0.65 * index as f32 / total as f32);
+        }
+        gate.apply(spectrum);
+        room.apply(index, spectrum);
+        Ok(())
+    };
+    Stft::new().process(audio, &mut edit)
+}
+
+/// What the noise sounds like, learned from `sample` (after the same high-pass as the audio).
+fn noise_profile(sample: &[f32], rate: u32) -> Result<NoiseProfile, String> {
+    let mut filtered = sample.to_vec();
+    HighPass::new(rate, HIGH_PASS_HZ, BUTTERWORTH_Q).process(&mut filtered);
+    NoiseProfile::from(&filtered, rate)
 }
 
 /// Stage 3, from 70 % to 80 % of the progress.
@@ -173,15 +213,16 @@ fn level_and_limit(
     pre_db: f32,
     cancel: &AtomicBool,
 ) -> Result<(Vec<f32>, Loudness, bool), String> {
-    let heard = measure(&audio, rate)?;
+    let (heard_lufs, heard_peak_db) = levels(&audio, rate)?;
     // Below the absolute gate of BS.1770 (-70 LUFS) the loudness is -inf: that is
     // "too quiet to measure", unlike exact silence, which is left alone.
-    let wanted = if heard.integrated_lufs.is_finite() {
-        target.lufs() - heard.integrated_lufs
-    } else if heard.sample_peak_db.is_finite() {
+    let wanted = if heard_lufs.is_finite() {
+        target.lufs() - heard_lufs
+    } else if heard_peak_db.is_finite() {
         f32::INFINITY
     } else {
-        return Ok((audio, heard, false));
+        let silent = measure(&audio, rate)?;
+        return Ok((audio, silent, false));
     };
     let max_gain_db = MAX_GAIN_DB - pre_db.max(0.0);
     let gain_db = wanted.min(max_gain_db);
@@ -307,6 +348,32 @@ mod tests {
         let range = RATE as usize / 2..RATE as usize * 3 / 2;
         let drop = rms_db(&plain.samples[range.clone()]) - rms_db(&clean.samples[range]);
         assert!(drop >= 10.0, "{drop}");
+    }
+
+    #[test]
+    fn noise_and_echo_together_lower_the_noise_as_much_as_the_noise_alone_and_keep_the_length() {
+        let amp = 10f32.powf(-50.0 / 20.0) * 3f32.sqrt();
+        let mut audio = noise(9, amp, RATE as usize * 2);
+        audio.extend(input_at(-25.0));
+        let sample = audio[..RATE as usize].to_vec();
+        let alone = ChainSettings {
+            noise: Some(NoiseLevel::Medio),
+            ..settings(None, Target::VozEnOff)
+        };
+        let both = ChainSettings {
+            echo: Some(EchoLevel::Medio),
+            ..alone
+        };
+        let range = RATE as usize / 2..RATE as usize * 3 / 2;
+        let level = |s: &ChainSettings| {
+            let out = run_simple(&audio, s, Some(&sample)).samples;
+            assert_eq!(out.len(), audio.len());
+            rms_db(&out[range.clone()])
+        };
+        assert!(
+            level(&both) <= level(&alone) + 0.5,
+            "the echo removal must not bring the noise back"
+        );
     }
 
     #[test]

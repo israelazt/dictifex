@@ -60,7 +60,55 @@ impl From<Gate> for SpectralGate {
     }
 }
 
+/// The gate over one frame at a time: what [`SpectralGate::process`] does to each spectrum, so
+/// that the chain can apply it in the same pass as the echo removal.
+pub(crate) struct GateFilter {
+    floor_gain: f32,
+    thresholds: Vec<f32>,
+    fall: f32,
+    previous: Vec<f32>,
+    raw: Vec<f32>,
+}
+
+impl GateFilter {
+    pub(crate) fn new(gate: &SpectralGate, profile: &NoiseProfile, rate: u32) -> Self {
+        let floor_gain = 10f32.powf(-gate.reduction_db / 20.0);
+        let factor = 10f32.powf(gate.sensitivity_db / 20.0);
+        Self {
+            floor_gain,
+            thresholds: profile.magnitude.iter().map(|m| m * factor).collect(),
+            fall: (-(HOP as f32) / (RELEASE_SECONDS * rate as f32)).exp(),
+            previous: vec![floor_gain; FRAME],
+            raw: vec![floor_gain; FRAME],
+        }
+    }
+
+    /// Turns down the bins of `spectrum` (all [`FRAME`] of them) that do not rise above the noise.
+    pub(crate) fn apply(&mut self, spectrum: &mut [Complex<f32>]) {
+        let floor_gain = self.floor_gain;
+        for ((r, bin), t) in self
+            .raw
+            .iter_mut()
+            .zip(spectrum.iter())
+            .zip(&self.thresholds)
+        {
+            *r = if bin.norm() >= *t { 1.0 } else { floor_gain };
+        }
+        let raw = &self.raw;
+        for (k, (bin, held)) in spectrum.iter_mut().zip(&mut self.previous).enumerate() {
+            let smooth = (raw[(k + FRAME - 1) % FRAME] + raw[k] + raw[(k + 1) % FRAME]) / 3.0;
+            *held = smooth.max(*held * self.fall);
+            *bin *= *held;
+        }
+    }
+}
+
 impl SpectralGate {
+    /// The filter of a frame, for the chain to run in the same pass as the echo removal.
+    pub(crate) fn filter(&self, profile: &NoiseProfile, rate: u32) -> GateFilter {
+        GateFilter::new(self, profile, rate)
+    }
+
     /// Cleans `input` (audio at `rate` Hz). `progress` gets values in 0..=1; `cancel`
     /// makes it return `Err` soon after it is set. The output has the input's length.
     pub fn process(
@@ -71,13 +119,8 @@ impl SpectralGate {
         progress: &mut dyn FnMut(f32),
         cancel: &AtomicBool,
     ) -> Result<Vec<f32>, String> {
-        let floor_gain = 10f32.powf(-self.reduction_db / 20.0);
-        let factor = 10f32.powf(self.sensitivity_db / 20.0);
-        let thresholds: Vec<f32> = profile.magnitude.iter().map(|m| m * factor).collect();
-        let fall = (-(HOP as f32) / (RELEASE_SECONDS * rate as f32)).exp();
+        let mut filter = GateFilter::new(self, profile, rate);
         let total = Stft::frame_count(input.len());
-        let mut previous = vec![floor_gain; FRAME];
-        let mut raw = vec![floor_gain; FRAME];
         let mut edit = |index: usize, spectrum: &mut [Complex<f32>]| {
             if index.is_multiple_of(CANCEL_EVERY) {
                 if cancel.load(Ordering::Relaxed) {
@@ -85,14 +128,7 @@ impl SpectralGate {
                 }
                 progress(index as f32 / total as f32);
             }
-            for ((r, bin), t) in raw.iter_mut().zip(spectrum.iter()).zip(&thresholds) {
-                *r = if bin.norm() >= *t { 1.0 } else { floor_gain };
-            }
-            for k in 0..FRAME {
-                let smooth = (raw[(k + FRAME - 1) % FRAME] + raw[k] + raw[(k + 1) % FRAME]) / 3.0;
-                previous[k] = smooth.max(previous[k] * fall);
-                spectrum[k] *= previous[k];
-            }
+            filter.apply(spectrum);
             Ok(())
         };
         let output = Stft::new().process(input, &mut edit)?;

@@ -124,9 +124,12 @@ impl Tone {
                 release
             };
             reduction_db += speed * (wanted - reduction_db);
-            let kept = 10f32.powf(-reduction_db / 20.0);
-            // Only the band is turned down: what is outside it stays as it was.
-            *sample += (kept - 1.0) * in_band;
+            // Almost always there is nothing to turn down: no power to compute then.
+            if reduction_db > 1e-3 {
+                let kept = 10f32.powf(-reduction_db / 20.0);
+                // Only the band is turned down: what is outside it stays as it was.
+                *sample += (kept - 1.0) * in_band;
+            }
         }
     }
 }
