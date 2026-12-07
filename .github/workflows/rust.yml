@@ -43,10 +43,10 @@ jobs:
           components: clippy
       - uses: Swatinem/rust-cache@v2
       - name: Clippy (portable layers)
-        run: cargo clippy -p dictifex-domain -p dictifex-app -p dictifex-platform --all-targets -- -D warnings
+        run: cargo clippy -p dictifex-domain -p dictifex-app -p dictifex-platform -p dictifex-dsp -p dictifex-ui --all-targets -- -D warnings
       - name: No unwrap in production code (portable layers)
-        run: cargo clippy -p dictifex-domain -p dictifex-app -p dictifex-platform --lib -- -D clippy::unwrap_used
+        run: cargo clippy -p dictifex-domain -p dictifex-app -p dictifex-platform -p dictifex-dsp -p dictifex-ui --lib -- -D clippy::unwrap_used
       - name: Tests (portable layers)
-        run: cargo test -p dictifex-domain -p dictifex-app -p dictifex-platform
+        run: cargo test -p dictifex-domain -p dictifex-app -p dictifex-platform -p dictifex-dsp -p dictifex-ui
       - name: The program builds
         run: cargo build -p dictifex
