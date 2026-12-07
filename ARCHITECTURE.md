@@ -7,19 +7,25 @@ Creada el 2026-12-05 con la arquitectura Fexarium (la de Luminifex/dockview y Pu
 | Crate | Es | Contiene | No puede |
 |---|---|---|---|
 | `dictifex-domain` | El **qué** | Datos y reglas puras, los textos, los informes (`to_text`, `to_json`), los **puertos** (traits) y el log | Windows, disco, red, hilos, reloj |
+| `dictifex-dsp` | El **procesado** de audio | Quitar ruido y eco, carácter de voz, sonoridad y limitador: funciones sobre muestras | Windows, disco, hilos, conocer `domain` o la app |
+| `dictifex-ui` | La **vista** | Del `Model` a una lista de dibujo y a los sitios donde se puede pulsar; el teclado y el foco | Windows, dibujar de verdad, conocer los servicios |
 | `dictifex-platform` | El **cómo** en Windows | Adaptadores que implementan los puertos. Lo que decodifica bytes del sistema es código portable con tests | Conocer la app |
 | `dictifex-app` | El **cuándo** | Los servicios y las órdenes (`Command`), solo contra puertos; se prueban con dobles | Windows, la plataforma |
 | `dictifex` (binario) | La **raíz de composición** | Crea los adaptadores reales, se los da a `app`, imprime o dibuja | Lógica |
 
 ```
-              dictifex (binario)
-              /        |       \
-   dictifex-app         |   dictifex-platform
-              \        |       /
-              dictifex-domain
+                    dictifex (binario)
+         ┌─────────────┬──────────────┬──────────────┐
+         v             v              v              │
+   dictifex-app   dictifex-ui   dictifex-platform    │
+     │      │          │              │              │
+     │      └──────────┴──────┬───────┘              │
+     v                        v                      │
+  dictifex-dsp          dictifex-domain <────────────┘
+  (rustfft, ebur128)
 ```
 
-Las flechas solo van hacia abajo. `app` y `platform` no se ven entre sí.
+Las flechas solo van hacia abajo. `app`, `ui` y `platform` no se ven entre sí. `dsp` no conoce `domain`: son funciones sobre muestras, y solo `app` las usa.
 
 ## Reglas
 
@@ -43,4 +49,5 @@ Las flechas solo van hacia abajo. `app` y `platform` no se ven entre sí.
 ## Estado
 
 - [x] Esqueleto, guardas, log, puerto de ejemplo (`Clock`) y orden de ejemplo (`status`).
-- [ ] Ver `docs/PLAN.md`.
+- [x] Versión 0.1.0: grabar, editar (ruido, eco, carácter, volumen), exportar, ventana propia con teclado y foco, y órdenes de consola.
+- Para qué se hizo cada cosa: `CHANGELOG.md`. Las decisiones y su porqué: `docs/PLAN.md`.

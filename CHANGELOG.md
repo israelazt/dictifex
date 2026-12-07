@@ -1,0 +1,16 @@
+# Cambios
+
+## 0.1.0
+
+La primera versión: grabar, limpiar y exportar la voz.
+
+- **Grabar.** Elige el micrófono, mira el medidor de nivel y ajusta el volumen de entrada. Cada toma se guarda sola, sin compresión. Si el disco falla, la grabación se detiene, se guarda lo que había y la app lo dice. Si se va la luz, la toma se recupera al abrir.
+- **Quitar ruido.** Suave, Medio o Fuerte, aprendido del primer silencio de la toma. La tarjeta dice cuánto más abajo queda el ruido que la voz.
+- **Quitar eco.** Suave, Medio o Fuerte, para el eco de la sala que sigue a cada frase.
+- **Carácter de voz.** Natural, Cálida o Radio.
+- **Volumen.** Voz en off (−16 LUFS), Vídeo (−14 LUFS) o Emisión (−23 LUFS), sin pasar de −1 dB de pico. El resultado no depende de lo fuerte que se grabó.
+- **Escuchar** la toma original o la limpia, al mismo volumen, sin cortes al cambiar.
+- **Exportar** un WAV limpio donde quieras; el original nunca se modifica. Lo que borras va a una papelera.
+- Una toma de diez minutos se limpia en menos de cinco segundos y se abre sin congelar la ventana.
+- La ventana recuerda su tamaño, se desplaza cuando no cabe y se maneja entera con el teclado.
+- Órdenes de consola: `devices`, `record`, `measure`, `process` y `status`.

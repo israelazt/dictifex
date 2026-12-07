@@ -2,3 +2,5 @@ dictifex.exe
 fexarium.json
 LICENSE
 README.md
+THIRD_PARTY.md
+CHANGELOG.md
