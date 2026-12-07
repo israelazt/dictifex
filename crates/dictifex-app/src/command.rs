@@ -53,7 +53,7 @@ Uso:
                              Graba N segundos (10 por defecto)
   dictifex measure <archivo.wav>
                              Sonoridad, pico verdadero y primer silencio
-  dictifex process <entrada.wav> <salida.wav> [--noise no|suave|medio|fuerte] [--echo no|suave|medio|fuerte] [--voice natural|calida|radio] [--target voz|video|emision]
+  dictifex process <entrada.wav> <salida.wav> | <carpeta-de-toma> [--noise no|suave|medio|fuerte] [--echo no|suave|medio|fuerte] [--voice natural|calida|radio] [--target voz|video|emision]
                              Limpia el ruido y deja el volumen en el objetivo
   dictifex status [--json]   Comprueba que la app funciona
   dictifex --version         Escribe la versión
@@ -168,6 +168,10 @@ fn file_of<'a>(args: &mut impl Iterator<Item = &'a str>, what: &str) -> Result<P
         .ok_or_else(|| format!("falta {what}"))
 }
 
+/// The microphone of a take of Luminifex, and where its clean version goes.
+const TAKE_MIC: &str = "audio-mic.wav";
+const TAKE_CLEAN: &str = "audio-mic-limpio.wav";
+
 fn parse_record<'a>(mut args: impl Iterator<Item = &'a str>) -> Result<Command, String> {
     let file = file_of(&mut args, "el archivo de salida")?;
     let (mut seconds, mut mic) = (10, None);
@@ -211,9 +215,28 @@ fn named<'a, T: Copy>(
         })
 }
 
-fn parse_process<'a>(mut args: impl Iterator<Item = &'a str>) -> Result<Command, String> {
-    let input = file_of(&mut args, "el archivo de entrada")?;
-    let output = file_of(&mut args, "el archivo de salida")?;
+/// The file to clean and where its clean version goes. A folder (anything that is not a .wav) is a
+/// take of Luminifex: its microphone is cleaned into a file next to it.
+fn process_files<'a, I: Iterator<Item = &'a str>>(
+    args: &mut std::iter::Peekable<I>,
+) -> Result<(PathBuf, PathBuf), String> {
+    let first = file_of(args, "el archivo de entrada o la carpeta de una toma")?;
+    let is_take = !first
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("wav"));
+    if !is_take {
+        return Ok((first, file_of(args, "el archivo de salida")?));
+    }
+    let output = match args.peek() {
+        Some(next) if !next.starts_with("--") => file_of(args, "el archivo de salida")?,
+        _ => first.join(TAKE_CLEAN),
+    };
+    Ok((first.join(TAKE_MIC), output))
+}
+
+fn parse_process<'a>(args: impl Iterator<Item = &'a str>) -> Result<Command, String> {
+    let mut args = args.peekable();
+    let (input, output) = process_files(&mut args)?;
     let strengths = [("no", 0), ("suave", 1), ("medio", 2), ("fuerte", 3)];
     let mut settings = ProcessSettings {
         noise: NoiseChoice::Medio,
@@ -366,6 +389,23 @@ mod tests {
                 }
             }
         );
+    }
+
+    #[test]
+    fn a_folder_is_a_take_of_luminifex_and_its_microphone_is_cleaned_next_to_it() {
+        let Command::Process { input, output, .. } =
+            Command::parse(&["process", "Toma", "--noise", "no"]).unwrap()
+        else {
+            panic!("a process command");
+        };
+        assert_eq!(input, std::path::Path::new("Toma").join("audio-mic.wav"));
+        assert_eq!(
+            output,
+            std::path::Path::new("Toma").join("audio-mic-limpio.wav")
+        );
+        assert!(Command::parse(&["process", "in.wav"])
+            .unwrap_err()
+            .contains("falta el archivo de salida"));
     }
 
     #[test]
