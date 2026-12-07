@@ -25,7 +25,7 @@ use crate::playback_service::PlaybackService;
 use crate::process_service::ProcessService;
 use crate::record_service::RecordService;
 use crate::shared::{SharedFiles, SharedStore, SharedTime};
-use crate::takes_service::TakesService;
+use crate::takes_service::{OpenJob, TakesService};
 
 /// How long a short notice stays on screen.
 const TOAST_MS: u64 = 2400;
@@ -65,6 +65,8 @@ pub struct Core {
     clean: Option<CleanResult>,
     /// "Exportar" was pressed while the clean version was still being computed.
     export_when_ready: bool,
+    /// The take that is being read from disk.
+    loading: Option<OpenJob>,
 }
 
 impl Core {
@@ -105,6 +107,7 @@ impl Core {
             model: Model::default(),
             clean: None,
             export_when_ready: false,
+            loading: None,
         };
         core.start();
         Ok(core)

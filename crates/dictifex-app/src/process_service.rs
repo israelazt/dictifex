@@ -130,6 +130,14 @@ impl ProcessService {
         self.audio = Some(audio);
     }
 
+    /// The take is gone (another one is being read): nothing of it is calculated or answered.
+    pub fn close(&mut self) {
+        self.cancel();
+        self.pending = None;
+        self.noise_range = None;
+        self.audio = None;
+    }
+
     /// The stretch the noise is learned from, if the take has a silence.
     pub fn noise_range(&self) -> Option<SampleRange> {
         self.noise_range

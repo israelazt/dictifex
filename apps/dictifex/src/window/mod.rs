@@ -119,7 +119,11 @@ impl App {
     /// Whether anything on screen moves by itself: then the core is ticked.
     fn moving(&self) -> bool {
         let m = self.core.model();
-        m.mode == Mode::Grabar || m.playing || m.processing.is_some() || m.toast.is_some()
+        m.mode == Mode::Grabar
+            || m.playing
+            || m.processing.is_some()
+            || m.loading
+            || m.toast.is_some()
     }
 
     fn paint(&mut self) {

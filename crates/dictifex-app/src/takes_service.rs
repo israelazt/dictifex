@@ -1,6 +1,8 @@
 //! Opens, renames and deletes takes, and recovers the recordings that did not end (P2–P5, D5).
 //! Deleting moves the file to the trash folder: nothing is erased in the first version.
 
+use std::sync::mpsc::{channel, Receiver, TryRecvError};
+
 use dictifex_domain::audio::Audio;
 use dictifex_domain::events::AppEvent;
 use dictifex_domain::log_info;
@@ -8,6 +10,8 @@ use dictifex_domain::peaks::Peaks;
 use dictifex_domain::ports::{LocalTime, ProjectStore, TakeFiles};
 use dictifex_domain::project::{take_file, Project};
 use dictifex_domain::take_name::NameError;
+
+use crate::shared::SharedFiles;
 
 /// A take read from disk.
 #[derive(Debug, Clone, PartialEq)]
@@ -26,8 +30,26 @@ pub enum TakesError {
     System(String),
 }
 
+/// A take being read on a thread of its own: reading and building the peaks of ten minutes takes
+/// half a second, which the window must not wait for (decision 4.4).
+pub struct OpenJob {
+    pub id: u32,
+    result: Receiver<Result<OpenTake, String>>,
+}
+
+impl OpenJob {
+    /// The take, once it is read; `None` while it is not. An error comes once.
+    pub fn poll(&self) -> Option<Result<OpenTake, String>> {
+        match self.result.try_recv() {
+            Ok(result) => Some(result),
+            Err(TryRecvError::Empty) => None,
+            Err(TryRecvError::Disconnected) => Some(Err("la lectura de la toma se detuvo".into())),
+        }
+    }
+}
+
 pub struct TakesService {
-    files: Box<dyn TakeFiles>,
+    files: SharedFiles,
     store: Box<dyn ProjectStore>,
     time: Box<dyn LocalTime>,
 }
@@ -43,7 +65,31 @@ impl TakesService {
         store: Box<dyn ProjectStore>,
         time: Box<dyn LocalTime>,
     ) -> Self {
-        Self { files, store, time }
+        Self {
+            files: SharedFiles::new(files),
+            store,
+            time,
+        }
+    }
+
+    /// Starts reading take `id` on another thread.
+    pub fn open_in_background(&self, project: &Project, id: u32) -> Result<OpenJob, String> {
+        let take = project.take(id).ok_or("la toma no existe")?;
+        let path = self.store.takes_dir().join(&take.file);
+        let files = self.files.clone();
+        let (sender, result) = channel();
+        std::thread::Builder::new()
+            .name("dictifex-open".to_string())
+            .spawn(move || {
+                let open = files.read(&path).map(|audio| {
+                    let peaks = Peaks::build(&audio.samples);
+                    OpenTake { id, audio, peaks }
+                });
+                // Nobody listens when another take was opened meanwhile.
+                let _ = sender.send(open);
+            })
+            .map_err(|e| format!("no se pudo crear el hilo de lectura: {e}"))?;
+        Ok(OpenJob { id, result })
     }
 
     /// Loads the project and recovers every `.part` that a crash or a power cut left behind.

@@ -15,6 +15,7 @@ impl Core {
         if self.model.toast.as_ref().is_some_and(|t| now >= t.until_ms) {
             self.model.toast = None;
         }
+        self.poll_loading();
         self.pump_capture(now);
         self.follow_mic_level(now);
         for event in self.process.poll(now) {

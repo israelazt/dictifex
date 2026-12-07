@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 
 use dictifex_domain::audio::Audio;
 use dictifex_domain::ports::{TakeFiles, TakeWriter};
@@ -24,8 +24,11 @@ struct State {
     append_fails_at: Option<usize>,
 }
 
+/// While it is `true`, reading a file waits (a disk that is slow).
+type Gate = Arc<(Mutex<bool>, Condvar)>;
+
 #[derive(Clone, Default)]
-pub struct FakeTakeFiles(Arc<Mutex<State>>);
+pub struct FakeTakeFiles(Arc<Mutex<State>>, Gate);
 
 /// A path as the calls record it, with `/` on every system.
 fn shown(path: &Path) -> String {
@@ -74,6 +77,21 @@ impl FakeTakeFiles {
     /// From now on `to_trash` fails, as if the file were locked.
     pub fn to_trash_failing(&self) {
         self.0.lock().unwrap().trash_fails = true;
+    }
+
+    /// From now on reading a file waits until [`FakeTakeFiles::release_reads`].
+    pub fn hold_reads(&self) {
+        *self.1 .0.lock().unwrap() = true;
+    }
+
+    pub fn release_reads(&self) {
+        *self.1 .0.lock().unwrap() = false;
+        self.1 .1.notify_all();
+    }
+
+    /// Whether reads are being held.
+    pub fn reads_held(&self) -> bool {
+        *self.1 .0.lock().unwrap()
     }
 
     /// The `n`-th `append` (counting from 1) fails, as a full disk would.
@@ -145,6 +163,12 @@ impl TakeFiles for FakeTakeFiles {
     }
 
     fn read(&self, path: &Path) -> Result<Audio, String> {
+        let (held, wake) = &*self.1;
+        let mut held_now = held.lock().unwrap();
+        while *held_now {
+            held_now = wake.wait(held_now).unwrap();
+        }
+        drop(held_now);
         let mut state = self.0.lock().unwrap();
         state.calls.push(format!("read {}", shown(path)));
         let samples = state

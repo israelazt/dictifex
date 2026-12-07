@@ -80,12 +80,27 @@ impl Rig {
 
     pub fn act(&mut self, action: Action) {
         self.core.apply(action);
+        self.settle();
+    }
+
+    /// Waits for the take that is being read, unless the test holds the reads on purpose.
+    fn settle(&mut self) {
+        let started = Instant::now();
+        while self.core.is_loading() && !self.files.reads_held() {
+            assert!(
+                started.elapsed() < Duration::from_secs(10),
+                "the take was never read"
+            );
+            std::thread::sleep(Duration::from_millis(1));
+            self.core.apply(Action::Tick);
+        }
     }
 
     /// Lets `ms` pass and runs a tick.
     pub fn advance(&mut self, ms: u64) {
         self.clock.advance(ms);
         self.core.apply(Action::Tick);
+        self.settle();
     }
 
     /// The microphone delivers `audio` in packets of 100 ms, one tick per packet.
@@ -93,6 +108,19 @@ impl Rig {
         for packet in audio.chunks(4800) {
             self.capture.push(CaptureEvent::Samples(packet.to_vec()));
             self.advance(100);
+        }
+    }
+
+    /// Ticks until the take that is being read has arrived.
+    pub fn wait_for_load(&mut self) {
+        let started = Instant::now();
+        while self.core.is_loading() {
+            assert!(
+                started.elapsed() < Duration::from_secs(10),
+                "the take was never read"
+            );
+            std::thread::sleep(Duration::from_millis(1));
+            self.core.apply(Action::Tick);
         }
     }
 

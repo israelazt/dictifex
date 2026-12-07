@@ -83,6 +83,8 @@ pub struct Model {
     pub noise_available: bool,
     /// Progress of a slow calculation, 0.0 to 1.0; `None` when there is none to show.
     pub processing: Option<f32>,
+    /// A take is being read from disk (its title shows, its wave is still empty).
+    pub loading: bool,
     /// The clean version is so far below its target that the gain stopped.
     pub too_quiet: bool,
     pub toast: Option<Toast>,

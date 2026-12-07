@@ -454,3 +454,42 @@ fn a_failure_of_the_disk_while_recording_ends_in_edit_with_the_notice_and_no_mor
         "nothing was written after the failure"
     );
 }
+
+#[test]
+fn a_take_that_is_slow_to_read_shows_its_title_at_once_and_its_wave_when_it_arrives() {
+    let mut rig = Rig::new();
+    record_the_first_take(&mut rig);
+    rig.act(Action::SetMode(Mode::Grabar));
+    rig.files.hold_reads();
+    rig.act(Action::OpenTake(1));
+    let model = rig.core.model();
+    assert_eq!(model.mode, Mode::Editar);
+    assert!(model.loading && model.open.is_some());
+    assert!(model.open.as_ref().unwrap().peaks.is_empty(), "no wave yet");
+    rig.files.release_reads();
+    rig.wait_for_load();
+    let model = rig.core.model();
+    assert!(!model.loading);
+    assert!(
+        !model.open.as_ref().unwrap().peaks.is_empty(),
+        "the wave arrived"
+    );
+    assert!(model.noise_available, "and the silence was found");
+}
+
+#[test]
+fn opening_another_take_while_one_is_being_read_keeps_only_the_last() {
+    let mut rig = Rig::new();
+    record_the_first_take(&mut rig);
+    rig.act(Action::SetMode(Mode::Grabar));
+    rig.act(Action::StartRecording);
+    rig.speak(&ten_seconds()[..96_000]);
+    rig.act(Action::StopRecording);
+    rig.act(Action::SetMode(Mode::Grabar));
+    rig.files.hold_reads();
+    rig.act(Action::OpenTake(1));
+    rig.act(Action::OpenTake(2));
+    rig.files.release_reads();
+    rig.wait_for_load();
+    assert_eq!(rig.core.model().open.as_ref().unwrap().id, 2);
+}
