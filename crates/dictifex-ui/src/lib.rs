@@ -14,10 +14,15 @@ mod stage;
 mod toast;
 mod wave;
 
+pub mod focus;
 pub mod icons;
+pub mod keys;
 pub mod tokens;
 
+pub use focus::FocusKey;
 pub use frame::{seek_sample, slider_level, view, Ctx, Frame, Hit, Target, UiState, WindowButton};
 
+#[cfg(test)]
+mod keys_tests;
 #[cfg(test)]
 mod tests;

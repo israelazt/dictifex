@@ -11,6 +11,7 @@ use dictifex_domain::texts::{app, edit, record};
 use dictifex_domain::timecode;
 
 use crate::cards::{self, Choice};
+use crate::focus::{order, FocusKey, GROUP_LISTEN, GROUP_MICS};
 use crate::frame::{main_width, Painter, Target};
 use crate::tokens::{self, ONDA_GRABANDO};
 use crate::wave::{self, WaveSpec};
@@ -195,6 +196,7 @@ fn mic_select(p: &mut Painter<'_>, model: &Model, l: &Layout, subtitle_end: i32)
     p.icon(arrow, crate::icons::CHEVRON_DOWN, tokens::ICON, pal.texto);
     if model.recording.is_none() {
         p.hit(area, Target::ToggleMicList);
+        p.focusable(FocusKey::MicSelect, area, (order::TOP, 0), pal.texto);
     }
 }
 
@@ -237,6 +239,8 @@ pub(crate) fn draw_mic_list(p: &mut Painter<'_>, model: &Model) {
         let text = Rect::new(row.x + p.rem(1.0), row.y, row.w - p.rem(2.0), row.h);
         p.text(text, Align::Left, &mic.name, style, pal.texto);
         p.act(row, Action::SelectMic(mic.id.clone()));
+        let key = FocusKey::Do(Action::SelectMic(mic.id.clone()));
+        p.focusable(key, row, (order::TOP, GROUP_MICS), pal.texto);
     }
 }
 
@@ -334,7 +338,8 @@ fn listen_group(p: &mut Painter<'_>, model: &Model, l: &Layout) {
             action: Action::SetListen(Listen::Limpio),
         },
     ];
-    let group = cards::option_group(p, l.x1, l.control_y, Some(btn_w), choices);
+    let place = (order::TOP, GROUP_LISTEN);
+    let group = cards::option_group(p, l.x1, l.control_y, (Some(btn_w), 2.0, place), choices);
     let label_w = p.width(edit::LISTEN_TITLE, tokens::SMALL) + p.rem(1.0);
     let label = Rect::new(group.x - label_w - p.rem(1.0), group.y, label_w, group.h);
     p.text(

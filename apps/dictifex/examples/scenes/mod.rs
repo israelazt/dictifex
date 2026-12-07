@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use dictifex_domain::action::Action;
 use dictifex_domain::audio::SampleRange;
 use dictifex_domain::choices::{NoiseChoice, VolumeChoice};
 use dictifex_domain::events::NoiseDistance;
@@ -11,7 +12,7 @@ use dictifex_domain::modes::{Listen, Mode};
 use dictifex_domain::peaks::Peaks;
 use dictifex_domain::ports::MicInfo;
 use dictifex_domain::take::TakeStatus;
-use dictifex_ui::UiState;
+use dictifex_ui::{FocusKey, UiState};
 
 const RATE: u32 = 48_000;
 
@@ -109,12 +110,24 @@ fn recording(active: bool) -> Model {
 }
 
 pub fn scene(name: &str) -> Option<(Model, UiState)> {
+    // The two scenes of the keyboard focus: on the primary button and on an option.
+    let focus = match name {
+        "foco-exportar" => Some(FocusKey::Do(Action::Export)),
+        "foco-opcion" => Some(FocusKey::Do(Action::SetNoise(NoiseChoice::Medio))),
+        _ => None,
+    };
     let model = match name {
+        "foco-exportar" | "foco-opcion" => editing(true),
         "grabar" => recording(false),
         "grabando" => recording(true),
         "editar" => editing(true),
         "editar-sin-silencio" => editing(false),
         _ => return None,
     };
-    Some((model, UiState::default()))
+    let ui = UiState {
+        focus_visible: focus.is_some(),
+        focus,
+        ..UiState::default()
+    };
+    Some((model, ui))
 }

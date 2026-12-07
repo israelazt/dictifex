@@ -8,6 +8,7 @@ use dictifex_domain::modes::Mode;
 use dictifex_domain::texts::{edit, record};
 use dictifex_domain::timecode;
 
+use crate::focus::{order, FocusKey};
 use crate::frame::Painter;
 use crate::icons;
 use crate::stage::foot_top;
@@ -209,7 +210,8 @@ fn draw_button(p: &mut Painter<'_>, area: Rect, button: &Button, primary: bool, 
     let words = (button, primary, fg, hint_color);
     button_words(p, area, text_x, words);
     if let Some(action) = button.action.clone() {
-        p.act(area, action);
+        p.act(area, action.clone());
+        p.focusable(FocusKey::Do(action), area, (order::FOOT, 0), fg);
     }
 }
 

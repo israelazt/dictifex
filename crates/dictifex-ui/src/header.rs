@@ -7,6 +7,7 @@ use dictifex_domain::model::Model;
 use dictifex_domain::modes::Mode;
 use dictifex_domain::texts::{accessible, app};
 
+use crate::focus::{order, FocusKey};
 use crate::frame::{Painter, Target, WindowButton};
 use crate::icons;
 use crate::tokens::{self, ACENTO};
@@ -92,6 +93,10 @@ fn mode_tab(p: &mut Painter<'_>, model: &Model, area: Rect, label: &str, mode: M
     if !active && !disabled {
         p.act(area, Action::SetMode(mode));
     }
+    if !disabled {
+        let key = FocusKey::Do(Action::SetMode(mode));
+        p.focusable(key, area, (order::MODES, 0), pal.texto);
+    }
 }
 
 fn draw_right(p: &mut Painter<'_>, model: &Model) -> Rect {
@@ -144,6 +149,8 @@ fn takes_button(p: &mut Painter<'_>, model: &Model, area: Rect) {
         model.panel_open,
     );
     p.act(area, Action::TogglePanel);
+    let key = FocusKey::Do(Action::TogglePanel);
+    p.focusable(key, area, (order::TAKES, 0), pal.texto);
 }
 
 fn window_buttons(p: &mut Painter<'_>, area: Rect) {
@@ -168,5 +175,11 @@ fn window_buttons(p: &mut Painter<'_>, area: Rect) {
         };
         p.icon(cell, glyph, tokens::ICON, color);
         p.hit(cell, Target::Window(button));
+        p.focusable(
+            FocusKey::Window(button),
+            cell,
+            (order::WINDOW, 0),
+            pal.texto,
+        );
     }
 }

@@ -13,7 +13,7 @@ use crate::tokens::DARK;
 use crate::{seek_sample, slider_level, view, Ctx, Frame, Target, UiState};
 use dictifex_domain::draw::Rect;
 
-struct Ruler;
+pub(crate) struct Ruler;
 
 impl Measure for Ruler {
     fn width(&self, text: &str, font: Font) -> i32 {
@@ -21,7 +21,7 @@ impl Measure for Ruler {
     }
 }
 
-fn frame(model: &Model, ui: &UiState) -> Frame {
+pub(crate) fn frame(model: &Model, ui: &UiState) -> Frame {
     let cx = Ctx {
         size: (1440, 810),
         scale: 1.0,
@@ -32,7 +32,7 @@ fn frame(model: &Model, ui: &UiState) -> Frame {
     view(model, &cx)
 }
 
-fn editing() -> Model {
+pub(crate) fn editing() -> Model {
     let peaks = Arc::new(Peaks::build(&vec![0.5; 48_000 * 10]));
     Model {
         mode: Mode::Editar,
@@ -310,7 +310,7 @@ fn the_noise_card_says_how_far_under_the_voice_the_noise_is_once_there_is_a_resu
     assert!(!words(&model).contains("por debajo de la voz"));
 }
 
-fn frame_at(model: &Model, size: (i32, i32), scroll_px: i32) -> Frame {
+pub(crate) fn frame_at(model: &Model, size: (i32, i32), scroll_px: i32) -> Frame {
     let ui = UiState {
         scroll_px,
         ..UiState::default()

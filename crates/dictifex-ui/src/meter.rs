@@ -5,6 +5,7 @@ use dictifex_domain::meter::{meter_status, zone, MeterStatus, MeterZone};
 use dictifex_domain::model::Model;
 use dictifex_domain::texts::record;
 
+use crate::focus::{order, FocusKey};
 use crate::frame::{Painter, Target};
 use crate::tokens::{self, ACENTO, BLANCO, GRABAR, MEDIDOR_MEDIO};
 
@@ -91,6 +92,7 @@ fn level_slider(p: &mut Painter<'_>, model: &Model, row: Rect) {
             row.h - p.rem(0.5),
         );
         p.hit(reach, Target::Level { track });
+        p.focusable(FocusKey::Level, reach, (order::TOP, 0), pal.texto);
     }
 }
 

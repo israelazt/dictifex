@@ -71,6 +71,8 @@ pub fn px(amount: f32, scale: f32) -> i32 {
 
 pub const STROKE_BAR: f32 = 4.0;
 pub const STROKE_LINE: f32 = 2.0;
+/// How far inside a control the focus ring is drawn.
+pub const FOCUS_INSET: f32 = 6.0;
 pub const ICON: f32 = 24.0;
 pub const ICON_FOOT: f32 = 32.0;
 

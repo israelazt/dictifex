@@ -4,6 +4,7 @@
 use dictifex_domain::action::Action;
 use dictifex_domain::model::Model;
 use dictifex_domain::modes::Mode;
+use dictifex_ui::keys::Nav;
 use dictifex_ui::UiState;
 use winit::event::KeyEvent;
 use winit::keyboard::{Key, ModifiersState, NamedKey};
@@ -40,6 +41,20 @@ pub fn cursor_for(direction: ResizeDirection) -> CursorIcon {
         ResizeDirection::North | ResizeDirection::South => CursorIcon::NsResize,
         ResizeDirection::NorthEast | ResizeDirection::SouthWest => CursorIcon::NeswResize,
         ResizeDirection::NorthWest | ResizeDirection::SouthEast => CursorIcon::NwseResize,
+    }
+}
+
+/// The key that moves around the interface, if it is one (V16).
+pub fn navigation(model: &Model, event: &KeyEvent) -> Option<Nav> {
+    if model.renaming.is_some() {
+        return None;
+    }
+    match &event.logical_key {
+        Key::Named(NamedKey::Tab) => Some(Nav::Tab),
+        Key::Named(NamedKey::ArrowLeft) => Some(Nav::Left),
+        Key::Named(NamedKey::ArrowRight) => Some(Nav::Right),
+        Key::Named(NamedKey::Enter | NamedKey::Space) => Some(Nav::Press),
+        _ => None,
     }
 }
 

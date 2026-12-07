@@ -6,6 +6,7 @@ use dictifex_domain::model::{Model, TakeRow};
 use dictifex_domain::texts::{accessible, app, panel};
 use dictifex_domain::timecode;
 
+use crate::focus::{order, FocusKey};
 use crate::frame::Painter;
 use crate::icons;
 use crate::tokens::{self, BLANCO, GRABAR};
@@ -40,6 +41,8 @@ pub(crate) fn draw(p: &mut Painter<'_>, model: &Model) {
     };
     p.icon(close, icons::CHEVRONS_RIGHT, tokens::ICON, color);
     p.act(close, Action::TogglePanel);
+    let key = FocusKey::ClosePanel;
+    p.focusable(key, close, (order::CLOSE_PANEL, 0), pal.texto);
     let _ = accessible::HIDE_TAKES;
     let foot_h = p.rem(5.0);
     let foot = Rect::new(
@@ -78,6 +81,8 @@ fn row(p: &mut Painter<'_>, model: &Model, take: &TakeRow, area: Rect) {
         p.fill(area, pal.panel2.mix(pal.panel, 0.5));
     }
     p.act(area, Action::OpenTake(take.id));
+    let key = FocusKey::Do(Action::OpenTake(take.id));
+    p.focusable(key, area, (order::ROWS, 0), pal.texto);
     let pad = p.rem(2.0);
     let line = p.rem(1.75);
     let name_area = Rect::new(area.x + pad, area.y + p.rem(0.5), area.w - 2 * pad, line);
@@ -152,6 +157,14 @@ fn confirm(p: &mut Painter<'_>, take: &TakeRow, name: Rect, status: Rect) {
     );
     p.act(delete, Action::ConfirmDelete);
     p.act(cancel, Action::CancelDelete);
+    let key = |action| FocusKey::Do(action);
+    p.focusable(key(Action::ConfirmDelete), delete, (order::ROWS, 0), BLANCO);
+    p.focusable(
+        key(Action::CancelDelete),
+        cancel,
+        (order::ROWS, 0),
+        pal.texto,
+    );
 }
 
 fn rename(p: &mut Painter<'_>, model: &Model, name: Rect, status: Rect) {

@@ -4,6 +4,7 @@ use dictifex_domain::action::Action;
 use dictifex_domain::draw::{Align, DrawList, Measure, Rect, Rgb};
 use dictifex_domain::model::Model;
 
+use crate::focus::{draw_ring, FocusKey, Focusable};
 use crate::tokens::{self, Palette, TextStyle};
 
 /// The buttons of the window, which only the window can do.
@@ -52,6 +53,9 @@ pub struct UiState {
     pub maximized: bool,
     /// How far the main column is scrolled, in physical pixels (V7).
     pub scroll_px: i32,
+    /// The control the keyboard is on, and whether to show it (only after a key, V18).
+    pub focus: Option<FocusKey>,
+    pub focus_visible: bool,
 }
 
 /// What the view needs besides the model.
@@ -70,6 +74,10 @@ pub struct Frame {
     pub hits: Vec<Hit>,
     /// How far the main column can scroll: 0 when everything fits.
     pub scroll_max: i32,
+    /// The controls the keyboard reaches.
+    pub focusables: Vec<Focusable>,
+    /// The top and the bottom of the main column, where a focused control must be seen.
+    pub column: (i32, i32),
 }
 
 impl Frame {
@@ -111,6 +119,7 @@ pub(crate) struct Painter<'a> {
     pub list: DrawList,
     pub hits: Vec<Hit>,
     pub scroll_max: i32,
+    pub focusables: Vec<Focusable>,
 }
 
 impl<'a> Painter<'a> {
@@ -120,6 +129,7 @@ impl<'a> Painter<'a> {
             list: DrawList::default(),
             hits: Vec::new(),
             scroll_max: 0,
+            focusables: Vec::new(),
         }
     }
 
@@ -175,6 +185,17 @@ impl<'a> Painter<'a> {
         self.hits.push(Hit { area, target });
     }
 
+    /// A control the keyboard can reach.
+    pub fn focusable(&mut self, key: FocusKey, area: Rect, place: (u8, u8), ring: Rgb) {
+        self.focusables.push(Focusable {
+            key,
+            area,
+            order: place.0,
+            group: place.1,
+            ring,
+        });
+    }
+
     pub fn act(&mut self, area: Rect, action: Action) {
         self.hit(area, Target::Do(action));
     }
@@ -202,10 +223,27 @@ pub fn view(model: &Model, cx: &Ctx<'_>) -> Frame {
     crate::header::draw(&mut p, model);
     crate::stage::draw_mic_list(&mut p, model);
     crate::toast::draw(&mut p, model);
+    let column = (header_h, crate::stage::foot_top(&p) - p.rem(1.0));
+    if let (true, Some(key)) = (cx.ui.focus_visible, &cx.ui.focus) {
+        let seen = |f: &Focusable| {
+            !crate::focus::order::in_column(f.order)
+                || (f.area.y >= column.0 && f.area.bottom() <= column.1)
+        };
+        if let Some(item) = p
+            .focusables
+            .iter()
+            .find(|f| &f.key == key && seen(f))
+            .cloned()
+        {
+            draw_ring(&mut p, &item);
+        }
+    }
     Frame {
         list: p.list,
         hits: p.hits,
         scroll_max: p.scroll_max,
+        focusables: p.focusables,
+        column,
     }
 }
 
