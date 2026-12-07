@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/dictifex-domain", "crates/dictifex-platform", "crates/dictifex-app", "crates/dictifex-dsp", "crates/dictifex-ui", "apps/dictifex"]
 
 [workspace.package]
-version = "0.0.1"
+version = "0.1.0"
 edition = "2021"
 license = "MIT"
 
