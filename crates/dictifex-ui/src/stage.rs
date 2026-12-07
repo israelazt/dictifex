@@ -5,7 +5,6 @@ use dictifex_domain::action::Action;
 use dictifex_domain::audio::SampleRange;
 use dictifex_domain::choices::NoiseChoice;
 use dictifex_domain::draw::{Align, Rect};
-use dictifex_domain::meter::{meter_status, zone, MeterStatus, MeterZone};
 use dictifex_domain::model::{Model, OpenView};
 use dictifex_domain::modes::{Listen, Mode};
 use dictifex_domain::texts::{app, edit, record};
@@ -13,7 +12,7 @@ use dictifex_domain::timecode;
 
 use crate::cards::{self, Choice};
 use crate::frame::{main_width, Painter, Target};
-use crate::tokens::{self, ACENTO, BLANCO, GRABAR, MEDIDOR_MEDIO, ONDA_GRABANDO};
+use crate::tokens::{self, ONDA_GRABANDO};
 use crate::wave::{self, WaveSpec};
 
 const RATE: u32 = 48_000;
@@ -27,19 +26,49 @@ pub(crate) struct Layout {
     pub wave_y: i32,
     /// Where the cards end: one rem above the footer.
     pub limit: i32,
+    /// How far the column is scrolled up, and how far it could be (V7).
+    pub shift: i32,
+    pub overflow: i32,
+}
+
+/// The measures of the edit column: the height of a card, the height of the wave and how much
+/// does not fit between the wave's top and `limit`.
+fn edit_metrics(p: &Painter<'_>, wave_y: i32, limit: i32) -> (i32, i32, i32) {
+    let gap = p.rem(1.0);
+    // The cards keep their air while the wave still has room; a low window makes them compact.
+    let room = limit - wave_y - 4 * gap - p.rem(tokens::WAVE_ROOMY_H);
+    let card_h = if room >= 4 * p.rem(tokens::CARD_H) {
+        p.rem(tokens::CARD_H) - p.rem(0.25)
+    } else {
+        p.rem(tokens::CARD_COMPACT_H)
+    };
+    let natural = limit - (4 * card_h + 4 * gap) - wave_y;
+    let wave_h = natural.max(p.rem(tokens::WAVE_MIN_H));
+    (card_h, wave_h, wave_h - natural)
 }
 
 pub(crate) fn layout(p: &Painter<'_>, model: &Model) -> Layout {
     let outer = p.rem(tokens::OUTER);
     let title_y = p.rem(tokens::HEADER_H) + outer;
     let control_y = title_y + outer;
+    let wave_y = control_y + p.rem(tokens::CONTROL_H) + p.rem(1.0);
+    let limit = foot_top(p) - p.rem(1.0);
+    let scrolls = model.mode == Mode::Editar && model.open.is_some();
+    let overflow = if scrolls {
+        edit_metrics(p, wave_y, limit).2
+    } else {
+        0
+    };
+    let shift = p.cx.ui.scroll_px.clamp(0, overflow);
     Layout {
         x0: outer,
         x1: main_width(p, model) - outer,
-        title_y,
-        control_y,
-        wave_y: control_y + p.rem(tokens::CONTROL_H) + p.rem(1.0),
-        limit: foot_top(p) - p.rem(1.0),
+        title_y: title_y - shift,
+        control_y: control_y - shift,
+        wave_y: wave_y - shift,
+        limit,
+        shift,
+        overflow,
     }
 }
 
@@ -76,7 +105,8 @@ fn draw_record(p: &mut Painter<'_>, model: &Model, l: &Layout) {
         None => ("0:00".to_string(), record::READY.to_string()),
     };
     titles(p, l, &title, &subtitle);
-    mic_select(p, model, l);
+    let subtitle_end = l.x0 + p.width(&subtitle, tokens::SMALL);
+    mic_select(p, model, l, subtitle_end);
     // The card has two rows: the meter and the input volume.
     let meter_h = p.rem(tokens::FOOT_H + tokens::LEVEL_ROW_H);
     let meter = Rect::new(l.x0, l.limit - meter_h, l.x1 - l.x0, meter_h);
@@ -87,7 +117,7 @@ fn draw_record(p: &mut Painter<'_>, model: &Model, l: &Layout) {
         (meter.y - p.rem(1.0)) - l.wave_y,
     );
     wave::draw(p, card, &record_wave(p, model, card));
-    draw_meter(p, model, meter);
+    crate::meter::draw(p, model, meter);
 }
 
 /// What the live waveform shows (V12): 30 s, growing by 10 s, with the head at the end of what is
@@ -136,18 +166,21 @@ fn mic_select_rect(p: &Painter<'_>, l: &Layout) -> Rect {
     Rect::new(l.x1 - w, l.control_y, w, p.rem(tokens::CONTROL_H))
 }
 
-fn mic_select(p: &mut Painter<'_>, model: &Model, l: &Layout) {
+fn mic_select(p: &mut Painter<'_>, model: &Model, l: &Layout, subtitle_end: i32) {
     let pal = p.pal();
     let area = mic_select_rect(p, l);
     let label_w = p.width(app::MICROPHONE, tokens::SMALL) + p.rem(1.0);
     let label = Rect::new(area.x - label_w - p.rem(1.0), area.y, label_w, area.h);
-    p.text(
-        label,
-        Align::Right,
-        app::MICROPHONE,
-        tokens::SMALL,
-        pal.texto_sec,
-    );
+    // In a narrow window the label gives way to the subtitle.
+    if label.x > subtitle_end + p.rem(1.0) {
+        p.text(
+            label,
+            Align::Right,
+            app::MICROPHONE,
+            tokens::SMALL,
+            pal.texto_sec,
+        );
+    }
     p.fill(area, pal.panel);
     p.outline(area, pal.borde);
     let name = Rect::new(area.x + p.rem(1.0), area.y, area.w - p.rem(3.5), area.h);
@@ -207,108 +240,6 @@ pub(crate) fn draw_mic_list(p: &mut Painter<'_>, model: &Model) {
     }
 }
 
-fn draw_meter(p: &mut Painter<'_>, model: &Model, whole: Rect) {
-    let pal = p.pal();
-    p.fill(whole, pal.panel);
-    let row_h = p.rem(tokens::LEVEL_ROW_H);
-    let card = Rect::new(whole.x, whole.y, whole.w, whole.h - row_h);
-    let slider = Rect::new(whole.x, card.bottom(), whole.w, row_h);
-    level_slider(p, model, slider);
-    let pad = p.rem(2.0);
-    let label = Rect::new(card.x + pad, card.y, p.rem(4.0), card.h);
-    p.text(label, Align::Left, record::LEVEL, tokens::BODY, pal.texto);
-    let status_w = p.rem(tokens::METER_STATUS_W);
-    let segs_x = card.x + pad + p.rem(4.0) + p.rem(1.0);
-    let segs_right = card.right() - pad - status_w - pad;
-    let (gap, seg_h) = (p.rem(0.5), p.rem(tokens::METER_SEG_H));
-    let pitch = (segs_right - segs_x + gap) as f32 / 24.0;
-    let lit = model.meter.lit(model.now_ms);
-    for i in 0..24 {
-        let color = if i < lit {
-            match zone(i) {
-                MeterZone::Mint => ACENTO,
-                MeterZone::Orange => MEDIDOR_MEDIO,
-                MeterZone::Red => GRABAR,
-            }
-        } else {
-            pal.panel2
-        };
-        let x = segs_x + (i as f32 * pitch).round() as i32;
-        let w = (pitch - gap as f32).round() as i32;
-        p.fill(Rect::new(x, card.y + (card.h - seg_h) / 2, w, seg_h), color);
-    }
-    let status = meter_status(model.meter.recent_max(model.now_ms));
-    let (text, color) = match status {
-        MeterStatus::Correct => (record::LEVEL_OK, pal.texto_sec),
-        MeterStatus::NearLimit => (record::LEVEL_NEAR, pal.texto_sec),
-        MeterStatus::TooLoud => (record::LEVEL_HIGH, pal.alerta_texto),
-    };
-    let area = Rect::new(card.right() - pad - status_w, card.y, status_w, card.h);
-    p.text(area, Align::Left, text, tokens::BODY, color);
-    let _ = BLANCO;
-}
-
-/// The second row of the level card: the input volume of the microphone.
-fn level_slider(p: &mut Painter<'_>, model: &Model, row: Rect) {
-    let pal = p.pal();
-    let pad = p.rem(2.0);
-    let label_w = p.rem(12.0);
-    let label = Rect::new(row.x + pad, row.y, label_w, row.h - p.rem(0.5));
-    p.text(
-        label,
-        Align::Left,
-        record::INPUT_LEVEL,
-        tokens::SMALL,
-        pal.texto_sec,
-    );
-    let status_w = p.rem(tokens::METER_STATUS_W);
-    let x0 = row.x + pad + label_w;
-    let x1 = row.right() - pad - status_w - pad;
-    let line_h = p.px(tokens::STROKE_BAR);
-    let mid = row.y + (row.h - p.rem(0.5)) / 2;
-    let track = Rect::new(x0, mid - line_h / 2, (x1 - x0).max(1), line_h);
-    p.fill(track, pal.panel2);
-    let percent = Rect::new(
-        row.right() - pad - status_w,
-        row.y,
-        status_w,
-        row.h - p.rem(0.5),
-    );
-    let Some(level) = model.mic_level else {
-        p.text(percent, Align::Left, "—", tokens::SMALL, pal.texto_sec);
-        return;
-    };
-    let usable = model.recording.is_none();
-    slider_knob(p, track, level, usable);
-    let text = format!("{} %", (level * 100.0).round());
-    p.text(percent, Align::Left, &text, tokens::SMALL, pal.texto);
-    if usable {
-        let reach = Rect::new(
-            track.x - p.rem(0.5),
-            row.y,
-            track.w + p.rem(1.0),
-            row.h - p.rem(0.5),
-        );
-        p.hit(reach, Target::Level { track });
-    }
-}
-
-/// The filled part of the line and the knob of the slider.
-fn slider_knob(p: &mut Painter<'_>, track: Rect, level: f32, usable: bool) {
-    let pal = p.pal();
-    let color = if usable {
-        pal.acento_texto
-    } else {
-        pal.texto_sec
-    };
-    let filled = (track.w as f32 * level).round() as i32;
-    p.fill(Rect::new(track.x, track.y, filled, track.h), color);
-    let (w, h) = (p.rem(0.5), p.rem(1.5));
-    let mid = track.y + track.h / 2;
-    let knob = Rect::new(track.x + filled - w / 2, mid - h / 2, w, h);
-    p.fill(knob, if usable { pal.texto } else { pal.texto_sec });
-}
-
 // ---- edit
 
 fn draw_edit(p: &mut Painter<'_>, model: &Model, l: &Layout) {
@@ -319,14 +250,9 @@ fn draw_edit(p: &mut Painter<'_>, model: &Model, l: &Layout) {
     titles(p, l, &open.name, &open.subtitle);
     listen_group(p, model, l);
     let gap = p.rem(1.0);
-    // The cards keep their air while the wave still has room; a low window makes them compact.
-    let room = l.limit - l.wave_y - 4 * gap - p.rem(tokens::WAVE_ROOMY_H);
-    let card_h = if room >= 4 * p.rem(tokens::CARD_H) {
-        p.rem(tokens::CARD_H) - p.rem(0.25)
-    } else {
-        p.rem(tokens::CARD_COMPACT_H)
-    };
-    let volume = Rect::new(l.x0, l.limit - card_h, l.x1 - l.x0, card_h);
+    let (card_h, _, _) = edit_metrics(p, l.wave_y + l.shift, l.limit);
+    let bottom = l.limit + l.overflow - l.shift;
+    let volume = Rect::new(l.x0, bottom - card_h, l.x1 - l.x0, card_h);
     let character = Rect::new(l.x0, volume.y - gap - card_h, volume.w, card_h);
     let echo = Rect::new(l.x0, character.y - gap - card_h, volume.w, card_h);
     let noise = Rect::new(l.x0, echo.y - gap - card_h, volume.w, card_h);
@@ -337,6 +263,23 @@ fn draw_edit(p: &mut Painter<'_>, model: &Model, l: &Layout) {
     cards::draw_echo(p, model, echo);
     cards::draw_character(p, model, character);
     cards::draw_volume(p, model, volume);
+    p.scroll_max = l.overflow;
+    if l.overflow > 0 {
+        cover_edges(p, l);
+    }
+}
+
+/// What scrolled out of the column hides behind the header and the footer, and cannot be
+/// clicked there.
+fn cover_edges(p: &mut Painter<'_>, l: &Layout) {
+    let pal = p.pal();
+    let (w, h) = p.cx.size;
+    let top = Rect::new(0, 0, w, p.rem(tokens::HEADER_H));
+    let bottom = Rect::new(0, l.limit, w, h - l.limit);
+    p.fill(top, pal.fondo);
+    p.fill(bottom, pal.fondo);
+    p.hit(top, Target::DragWindow);
+    p.hit(bottom, Target::Nothing);
 }
 
 fn edit_wave(p: &Painter<'_>, model: &Model, open: &OpenView, card: Rect) -> WaveSpec {

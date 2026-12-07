@@ -113,6 +113,16 @@ impl TextStyle {
         }
     }
 
+    /// The next size down of the scale, for text that does not fit; `None` at the smallest.
+    pub fn smaller(self) -> Option<Self> {
+        const SIZES: [f32; 5] = [3.0, 2.0, 1.5, 1.25, 1.0];
+        let next = SIZES.iter().position(|s| *s <= self.size_rem + 0.001)? + 1;
+        SIZES.get(next).map(|size_rem| Self {
+            size_rem: *size_rem,
+            ..self
+        })
+    }
+
     /// The text as the style writes it.
     pub fn apply(self, text: &str) -> String {
         if self.upper {

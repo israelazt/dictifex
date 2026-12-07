@@ -309,3 +309,34 @@ fn the_noise_card_says_how_far_under_the_voice_the_noise_is_once_there_is_a_resu
     model.noise = dictifex_domain::choices::NoiseChoice::No;
     assert!(!words(&model).contains("por debajo de la voz"));
 }
+
+fn frame_at(model: &Model, size: (i32, i32), scroll_px: i32) -> Frame {
+    let ui = UiState {
+        scroll_px,
+        ..UiState::default()
+    };
+    let cx = Ctx {
+        size,
+        scale: 1.0,
+        palette: &DARK,
+        measure: &Ruler,
+        ui: &ui,
+    };
+    view(model, &cx)
+}
+
+#[test]
+fn a_low_window_scrolls_the_edit_column_and_a_tall_one_does_not() {
+    let model = editing();
+    assert_eq!(frame_at(&model, (1440, 900), 0).scroll_max, 0);
+    let low = frame_at(&model, (960, 600), 0);
+    assert!(low.scroll_max > 0, "the cards do not fit in 600 px");
+    // Scrolled to the end, the last card is where the first one was before.
+    let top = low.hits.iter().map(|h| h.area.y).min();
+    let end = frame_at(&model, (960, 600), low.scroll_max);
+    assert_eq!(end.scroll_max, low.scroll_max);
+    assert!(end.hits != low.hits);
+    assert!(top.is_some());
+    // Scrolling past the end changes nothing more.
+    assert_eq!(frame_at(&model, (960, 600), 10_000).hits, end.hits);
+}

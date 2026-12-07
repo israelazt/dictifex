@@ -50,6 +50,8 @@ pub struct UiState {
     /// The pointer, in physical pixels.
     pub pointer: Option<(i32, i32)>,
     pub maximized: bool,
+    /// How far the main column is scrolled, in physical pixels (V7).
+    pub scroll_px: i32,
 }
 
 /// What the view needs besides the model.
@@ -66,6 +68,8 @@ pub struct Ctx<'a> {
 pub struct Frame {
     pub list: DrawList,
     pub hits: Vec<Hit>,
+    /// How far the main column can scroll: 0 when everything fits.
+    pub scroll_max: i32,
 }
 
 impl Frame {
@@ -106,6 +110,7 @@ pub(crate) struct Painter<'a> {
     pub cx: &'a Ctx<'a>,
     pub list: DrawList,
     pub hits: Vec<Hit>,
+    pub scroll_max: i32,
 }
 
 impl<'a> Painter<'a> {
@@ -114,6 +119,7 @@ impl<'a> Painter<'a> {
             cx,
             list: DrawList::default(),
             hits: Vec::new(),
+            scroll_max: 0,
         }
     }
 
@@ -146,6 +152,18 @@ impl<'a> Painter<'a> {
         self.cx
             .measure
             .width(&style.apply(text), style.font(self.cx.scale))
+    }
+
+    /// The biggest style, from `style` down the scale, with which `text` fits in `width`.
+    pub fn fit(&self, text: &str, style: TextStyle, width: i32) -> TextStyle {
+        let mut style = style;
+        while self.width(text, style) > width {
+            match style.smaller() {
+                Some(next) => style = next,
+                None => break,
+            }
+        }
+        style
     }
 
     pub fn icon(&mut self, area: Rect, glyph: char, logical_px: f32, color: Rgb) {
@@ -187,6 +205,7 @@ pub fn view(model: &Model, cx: &Ctx<'_>) -> Frame {
     Frame {
         list: p.list,
         hits: p.hits,
+        scroll_max: p.scroll_max,
     }
 }
 

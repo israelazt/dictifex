@@ -49,12 +49,12 @@ pub(crate) fn draw(p: &mut Painter<'_>, model: &Model) {
     let summary_w = if wide {
         p.rem(23.0)
     } else {
-        (width as f32 * 0.34) as i32
+        (width as f32 * 0.29) as i32
     };
     let secondary_w = if wide {
         p.rem(18.0)
     } else {
-        (width as f32 * 0.28) as i32
+        (width as f32 * 0.32) as i32
     };
     let primary_w = width - summary_w - secondary_w - 2 * gap;
     let summary = Rect::new(0, y, summary_w, h);
@@ -147,18 +147,18 @@ fn edit_foot(model: &Model) -> Foot {
 fn draw_summary(p: &mut Painter<'_>, area: Rect, foot: &Foot, model: &Model) {
     let pal = p.pal();
     p.fill(area, pal.panel);
-    let pad = p.rem(2.0);
+    let pad = if area.w < p.rem(16.0) {
+        p.rem(1.0)
+    } else {
+        p.rem(2.0)
+    };
     let inner_w = area.w - 2 * pad;
     let hint_h = p.rem(1.5);
     let title_h = area.h - hint_h - p.rem(1.0);
     let title = Rect::new(area.x + pad, area.y + p.rem(0.5), inner_w, title_h);
-    p.text(
-        title,
-        Align::Left,
-        &foot.summary,
-        tokens::SUMMARY,
-        pal.texto,
-    );
+    // Two lines are allowed; a longer summary goes down a size.
+    let style = p.fit(&foot.summary, tokens::SUMMARY, 2 * inner_w - p.rem(2.0));
+    p.text(title, Align::Left, &foot.summary, style, pal.texto);
     let hint = Rect::new(
         area.x + pad,
         area.bottom() - hint_h - p.rem(0.5),
@@ -185,23 +185,57 @@ fn draw_button(p: &mut Painter<'_>, area: Rect, button: &Button, primary: bool, 
     };
     let area = area.down(lift);
     p.fill(area, bg);
-    let pad = p.rem(2.0);
+    let pad = if area.w < p.rem(16.0) {
+        p.rem(1.0)
+    } else {
+        p.rem(2.0)
+    };
     let icon_size = tokens::ICON_FOOT;
     let icon_w = p.px(icon_size);
     let icon_area = Rect::new(area.x + pad, area.y, icon_w, area.h);
     icon_fill(p, icon_area, &button.fill, icon_w, primary);
     p.icon(icon_area, button.glyph, icon_size, fg);
-    let text_x = icon_area.right() + p.rem(1.0);
+    let text_x = icon_area.right()
+        + if pad < p.rem(2.0) {
+            p.rem(0.5)
+        } else {
+            p.rem(1.0)
+        };
+    let hint_color = if primary || !enabled {
+        fg
+    } else {
+        pal.texto_sec
+    };
+    let words = (button, primary, fg, hint_color);
+    button_words(p, area, text_x, words);
+    if let Some(action) = button.action.clone() {
+        p.act(area, action);
+    }
+}
+
+/// The title and the hint of a button, from `text_x` to its right edge.
+fn button_words(
+    p: &mut Painter<'_>,
+    area: Rect,
+    text_x: i32,
+    (button, primary, fg, hint_color): (&Button, bool, Rgb, Rgb),
+) {
+    let pad = if area.w < p.rem(16.0) {
+        p.rem(1.0)
+    } else {
+        p.rem(2.0)
+    };
     let style: TextStyle = if primary {
         tokens::FOOT_PRIMARY
     } else {
         tokens::HEADING
     };
+    let w = area.right() - text_x - pad / 2;
+    let style = p.fit(button.title, style, w);
     let hint_h = p.rem(1.5);
     let title_h = p.rem(style.size_rem + 0.5);
     let block = title_h + hint_h;
     let top = area.y + (area.h - block) / 2;
-    let w = area.right() - text_x - pad / 2;
     p.text(
         Rect::new(text_x, top, w, title_h),
         Align::Left,
@@ -209,11 +243,6 @@ fn draw_button(p: &mut Painter<'_>, area: Rect, button: &Button, primary: bool, 
         style,
         fg,
     );
-    let hint_color = if primary || !enabled {
-        fg
-    } else {
-        pal.texto_sec
-    };
     p.text(
         Rect::new(text_x, top + title_h, w, hint_h),
         Align::Left,
@@ -221,9 +250,6 @@ fn draw_button(p: &mut Painter<'_>, area: Rect, button: &Button, primary: bool, 
         tokens::SMALL,
         hint_color,
     );
-    if let Some(action) = button.action.clone() {
-        p.act(area, action);
-    }
 }
 
 fn button_colors(

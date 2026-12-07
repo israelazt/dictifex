@@ -8,6 +8,7 @@ mod cards;
 mod footer;
 mod frame;
 mod header;
+mod meter;
 mod panel;
 mod stage;
 mod toast;

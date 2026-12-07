@@ -35,7 +35,12 @@ fn main() {
         std::process::exit(2);
     };
     let palette = if light { &tokens::LIGHT } else { &tokens::DARK };
-    let ui: UiState = ui;
+    // `--scroll max` shows the bottom of a column that does not fit (V7).
+    let scroll = after("--scroll").map_or(0, |s| s.parse().unwrap_or(i32::MAX));
+    let ui = UiState {
+        scroll_px: scroll,
+        ..ui
+    };
     let cx = Ctx {
         size: (pw, ph),
         scale,

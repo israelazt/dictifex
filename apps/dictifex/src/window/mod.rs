@@ -19,7 +19,7 @@ use dictifex_ui::{
 };
 use winit::application::ApplicationHandler;
 use winit::dpi::{LogicalSize, PhysicalPosition};
-use winit::event::{ElementState, MouseButton, StartCause, WindowEvent};
+use winit::event::{ElementState, MouseButton, MouseScrollDelta, StartCause, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::ModifiersState;
 use winit::platform::windows::WindowAttributesExtWindows;
@@ -348,6 +348,7 @@ impl ApplicationHandler for App {
                 button: MouseButton::Left,
                 ..
             } => self.sliding = None,
+            WindowEvent::MouseWheel { delta, .. } => self.wheel(delta),
             WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
                 self.key(event_loop, &event);
             }
@@ -357,6 +358,21 @@ impl ApplicationHandler for App {
 }
 
 impl App {
+    /// The wheel scrolls the main column when it does not fit (V7).
+    fn wheel(&mut self, delta: MouseScrollDelta) {
+        let step = match delta {
+            MouseScrollDelta::LineDelta(_, lines) => {
+                lines * 3.0 * 16.0 * self.window().map_or(1.0, |w| w.scale_factor() as f32)
+            }
+            MouseScrollDelta::PixelDelta(pixels) => pixels.y as f32,
+        };
+        let scroll = (self.ui.scroll_px - step.round() as i32).clamp(0, self.frame.scroll_max);
+        if scroll != self.ui.scroll_px {
+            self.ui.scroll_px = scroll;
+            self.redraw();
+        }
+    }
+
     fn moved(&mut self, position: PhysicalPosition<f64>) {
         let (x, y) = (position.x as i32, position.y as i32);
         let before = self

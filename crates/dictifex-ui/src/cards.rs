@@ -28,11 +28,30 @@ pub(crate) fn option_group(
     fixed: Option<i32>,
     choices: Vec<Choice>,
 ) -> Rect {
+    option_group_padded(p, right, y, fixed, 2.0, choices)
+}
+
+/// The width the buttons of a group take with `side` rem of air on each side of their text.
+fn group_width(p: &Painter<'_>, side: f32, choices: &[Choice]) -> i32 {
+    choices
+        .iter()
+        .map(|c| p.width(c.label, tokens::BODY_STRONG) + 2 * p.rem(side))
+        .sum()
+}
+
+pub(crate) fn option_group_padded(
+    p: &mut Painter<'_>,
+    right: i32,
+    y: i32,
+    fixed: Option<i32>,
+    side: f32,
+    choices: Vec<Choice>,
+) -> Rect {
     let pal = p.pal();
     let h = p.rem(tokens::CONTROL_H);
     let widths: Vec<i32> = choices
         .iter()
-        .map(|c| fixed.unwrap_or_else(|| p.width(c.label, tokens::BODY_STRONG) + p.rem(4.0)))
+        .map(|c| fixed.unwrap_or_else(|| p.width(c.label, tokens::BODY_STRONG) + 2 * p.rem(side)))
         .collect();
     let total: i32 = widths.iter().sum();
     let mut x = right - total;
@@ -62,8 +81,6 @@ pub(crate) fn option_group(
 pub(crate) fn draw_noise(p: &mut Painter<'_>, model: &Model, card: Rect) {
     let pal = p.pal();
     p.fill(card, pal.panel);
-    let pad = p.rem(2.0);
-    heading(p, card, edit::REMOVE_NOISE);
     let choices = NoiseChoice::ALL
         .into_iter()
         .map(|choice| Choice {
@@ -73,7 +90,7 @@ pub(crate) fn draw_noise(p: &mut Painter<'_>, model: &Model, card: Rect) {
             action: Action::SetNoise(choice),
         })
         .collect();
-    option_group(p, card.right() - pad, top(p, card), None, choices);
+    title_and_options(p, card, edit::REMOVE_NOISE, choices);
     let (text, color) = noise_explanation(p, model);
     explanation(p, card, &text, color);
 }
@@ -81,8 +98,6 @@ pub(crate) fn draw_noise(p: &mut Painter<'_>, model: &Model, card: Rect) {
 pub(crate) fn draw_echo(p: &mut Painter<'_>, model: &Model, card: Rect) {
     let pal = p.pal();
     p.fill(card, pal.panel);
-    let pad = p.rem(2.0);
-    heading(p, card, edit::REMOVE_ECHO);
     let choices = EchoChoice::ALL
         .into_iter()
         .map(|choice| Choice {
@@ -92,7 +107,7 @@ pub(crate) fn draw_echo(p: &mut Painter<'_>, model: &Model, card: Rect) {
             action: Action::SetEcho(choice),
         })
         .collect();
-    option_group(p, card.right() - pad, top(p, card), None, choices);
+    title_and_options(p, card, edit::REMOVE_ECHO, choices);
     let text = if model.echo.removes_echo() {
         edit::ECHO_EXPLAINED
     } else {
@@ -129,8 +144,6 @@ fn noise_explanation(p: &Painter<'_>, model: &Model) -> (String, Rgb) {
 pub(crate) fn draw_character(p: &mut Painter<'_>, model: &Model, card: Rect) {
     let pal = p.pal();
     p.fill(card, pal.panel);
-    let pad = p.rem(2.0);
-    heading(p, card, edit::CHARACTER);
     let choices = CharacterChoice::ALL
         .into_iter()
         .map(|choice| Choice {
@@ -140,15 +153,13 @@ pub(crate) fn draw_character(p: &mut Painter<'_>, model: &Model, card: Rect) {
             action: Action::SetCharacter(choice),
         })
         .collect();
-    option_group(p, card.right() - pad, top(p, card), None, choices);
+    title_and_options(p, card, edit::CHARACTER, choices);
     explanation(p, card, model.character.explanation(), pal.texto_sec);
 }
 
 pub(crate) fn draw_volume(p: &mut Painter<'_>, model: &Model, card: Rect) {
     let pal = p.pal();
     p.fill(card, pal.panel);
-    let pad = p.rem(2.0);
-    heading(p, card, edit::VOLUME);
     let choices = VolumeChoice::ALL
         .into_iter()
         .map(|choice| Choice {
@@ -158,8 +169,31 @@ pub(crate) fn draw_volume(p: &mut Painter<'_>, model: &Model, card: Rect) {
             action: Action::SetVolume(choice),
         })
         .collect();
-    option_group(p, card.right() - pad, top(p, card), None, choices);
+    title_and_options(p, card, edit::VOLUME, choices);
     explanation(p, card, model.volume.explanation(), pal.texto_sec);
+}
+
+/// The heading and the options of a card, side by side; if they do not fit, the options lose
+/// air, and then the heading goes down a size.
+fn title_and_options(p: &mut Painter<'_>, card: Rect, title: &str, choices: Vec<Choice>) {
+    let pal = p.pal();
+    let pad = p.rem(2.0);
+    let room = card.w - 2 * pad - p.rem(1.0);
+    let side = if p.width(title, tokens::HEADING) + group_width(p, 2.0, &choices) <= room {
+        2.0
+    } else {
+        1.0
+    };
+    let group = group_width(p, side, &choices);
+    let style = p.fit(title, tokens::HEADING, room - group);
+    let area = Rect::new(
+        card.x + pad,
+        top(p, card),
+        room - group,
+        p.rem(tokens::CONTROL_H),
+    );
+    p.text(area, Align::Left, title, style, pal.texto);
+    option_group_padded(p, card.right() - pad, top(p, card), None, side, choices);
 }
 
 /// A card that is short (the window is low) uses less air above and between its lines.
@@ -175,17 +209,6 @@ fn top(p: &Painter<'_>, card: Rect) -> i32 {
         } else {
             p.rem(1.0)
         }
-}
-
-fn heading(p: &mut Painter<'_>, card: Rect, text: &str) {
-    let pal = p.pal();
-    let area = Rect::new(
-        card.x + p.rem(2.0),
-        top(p, card),
-        card.w / 2,
-        p.rem(tokens::CONTROL_H),
-    );
-    p.text(area, Align::Left, text, tokens::HEADING, pal.texto);
 }
 
 fn explanation(p: &mut Painter<'_>, card: Rect, text: &str, color: Rgb) {
