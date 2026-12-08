@@ -13,3 +13,4 @@ design/
 .claude/
 samples/
 dist/
+__pycache__/
