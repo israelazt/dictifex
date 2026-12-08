@@ -10,7 +10,7 @@ La interfaz usa Fexarium Kit, la misma de toda la familia.
 - **Panel de tomas** con filas más bajas y la duración a la derecha.
 - **Botones del pie, opciones, deslizador, medidor, lista de micrófonos y avisos** con el aspecto común. Los iconos quedan centrados en su sitio.
 - En una ventana estrecha los botones del pie se quedan sin icono para que su nombre se lea entero.
-- El programa pesa 128 KB menos.
+- El programa pesa unos 100 KB menos.
 
 ## 0.1.0
 
