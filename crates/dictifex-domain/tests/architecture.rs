@@ -79,6 +79,7 @@ fn each_crate_depends_only_on_what_the_layers_allow() {
         // The interface only knows the domain: no system, no services.
         ("dictifex-ui", &["dictifex-domain", "fx-ui"]),
         ("dictifex-app", &["dictifex-domain", "dictifex-dsp"]),
+        // `winresource` only runs at build time: it puts the icon in the `.exe`.
         (
             "dictifex",
             &[
@@ -87,6 +88,7 @@ fn each_crate_depends_only_on_what_the_layers_allow() {
                 "dictifex-app",
                 "dictifex-ui",
                 "winit",
+                "winresource",
             ],
         ),
     ];
@@ -187,7 +189,11 @@ fn no_source_file_is_too_big() {
 
 /// Where the program may print straight to the console, and why. Every other
 /// message goes through the log (`log_info!`, `log_warn!`, `log_error!`).
-const PRINT_EXCEPTIONS: [(&str, &str); 2] = [
+const PRINT_EXCEPTIONS: [(&str, &str); 3] = [
+    (
+        "apps/dictifex/build.rs",
+        "a build script talks to Cargo through the standard output",
+    ),
     (
         "apps/dictifex/src/main.rs",
         "the output of an order is the program's output: it goes to the standard output",

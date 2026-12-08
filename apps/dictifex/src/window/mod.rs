@@ -214,7 +214,7 @@ impl ApplicationHandler for App {
             .with_decorations(false)
             .with_undecorated_shadow(true)
             .with_visible(true);
-        match event_loop.create_window(attributes) {
+        match event_loop.create_window(parts::with_icon(attributes)) {
             Ok(window) => {
                 window.request_redraw();
                 self.shown = Some(Shown {

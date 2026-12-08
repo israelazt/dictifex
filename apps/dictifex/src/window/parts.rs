@@ -2,6 +2,9 @@
 //! frame statistics of the log.
 
 use std::time::{Duration, Instant};
+use winit::dpi::PhysicalSize;
+use winit::platform::windows::{IconExtWindows, WindowAttributesExtWindows};
+use winit::window::{Icon, WindowAttributes};
 
 use dictifex_app::core::Ports;
 use dictifex_domain::log_info;
@@ -85,4 +88,13 @@ pub fn remembered_size(window: &Window) -> Option<(u32, u32)> {
     }
     let size = window.inner_size().to_logical::<f64>(window.scale_factor());
     Some((size.width.round() as u32, size.height.round() as u32))
+}
+
+/// The icon of the taskbar and of Alt+Tab, from the resource `build.rs` puts in the program.
+pub fn with_icon(attributes: WindowAttributes) -> WindowAttributes {
+    // 32 px: up to that size the resource holds the simplified drawing.
+    let icon = Icon::from_resource(1, Some(PhysicalSize::new(32, 32))).ok();
+    attributes
+        .with_window_icon(icon.clone())
+        .with_taskbar_icon(icon)
 }

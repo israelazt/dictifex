@@ -12,7 +12,7 @@ use fx_ui::shell::{Header, HeaderPart, Links, WindowButtons};
 use crate::focus::{order, FocusKey};
 use crate::frame::{Painter, Target};
 use crate::icons;
-use crate::logo::{LOGO_COMPACT, LOGO_FULL};
+use crate::logo::LOGO_FULL;
 use crate::tokens;
 
 const MODES: [Mode; 2] = [Mode::Grabar, Mode::Editar];
@@ -57,8 +57,9 @@ pub(crate) fn draw(p: &mut Painter<'_>, model: &Model) {
     let status = app::status(&model.project_name, 48, 24);
     let header = Header {
         logo: Some(Logo {
+            // Inside the app the mark is the full one, at any size (brand guide).
             full: &LOGO_FULL,
-            compact: &LOGO_COMPACT,
+            compact: &LOGO_FULL,
             ink: LogoInk::Theme,
         }),
         brand: app::NAME,
