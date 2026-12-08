@@ -14,7 +14,7 @@ use dictifex_domain::modes::Mode;
 use dictifex_domain::settings::MIN_WINDOW;
 use dictifex_domain::{log_error, log_info};
 use dictifex_platform::Painter;
-use dictifex_ui::{seek_sample, slider_level, Frame, Rect, Target, UiState, WindowButton};
+use dictifex_ui::{seek_sample, slider_level, Rect, Target, UiState, View, WindowButton};
 use winit::application::ApplicationHandler;
 use winit::dpi::{LogicalSize, PhysicalPosition};
 use winit::event::{ElementState, MouseButton, StartCause, WindowEvent};
@@ -40,7 +40,7 @@ pub fn run() -> Result<(), String> {
     let mut app = App {
         core,
         ui: UiState::default(),
-        frame: Frame::default(),
+        frame: View::default(),
         shown: None,
         modifiers: ModifiersState::empty(),
         last_click: None,
@@ -68,7 +68,7 @@ struct App {
     core: Core,
     ui: UiState,
     /// The last frame painted: what a click means is read from it.
-    frame: Frame,
+    frame: View,
     shown: Option<Shown>,
     modifiers: ModifiersState,
     last_click: Option<Instant>,
@@ -129,7 +129,7 @@ impl App {
         }
         let was_open = self.ui.mic_list_open;
         self.ui.focus_visible = false;
-        let target = self.frame.target_at(x, y).cloned();
+        let target = self.frame.target_at(x, y);
         match target {
             Some(Target::Do(action)) => self.apply(action),
             Some(Target::Seek { area, total }) => {
@@ -169,7 +169,9 @@ impl App {
         let Some(window) = self.window() else { return };
         match button {
             WindowButton::Minimize => window.set_minimized(true),
-            WindowButton::ToggleMaximize => window.set_maximized(!window.is_maximized()),
+            WindowButton::Maximize | WindowButton::Restore => {
+                window.set_maximized(!window.is_maximized());
+            }
             WindowButton::Close => self.close(event_loop),
         }
     }
@@ -299,8 +301,8 @@ impl App {
         let before = self
             .ui
             .pointer
-            .and_then(|(px, py)| self.frame.target_at(px, py).cloned());
-        let after = self.frame.target_at(x, y).cloned();
+            .and_then(|(px, py)| self.frame.target_at(px, py));
+        let after = self.frame.target_at(x, y);
         self.ui.pointer = Some((x, y));
         if let Some(track) = self.sliding {
             self.apply(Action::SetMicLevel(slider_level(track, x)));

@@ -2,10 +2,10 @@
 //! (V16), and the ring that shows where the focus is (V18).
 
 use dictifex_domain::action::Action;
+use fx_ui::arena::{focus_outline, WindowButton};
 use fx_ui::draw::{Rect, Rgba};
 
-use crate::frame::{Painter, WindowButton};
-use crate::tokens;
+use crate::frame::Painter;
 
 /// Which control has the focus; it stays the same from one frame to the next.
 #[derive(Debug, Clone, PartialEq)]
@@ -58,8 +58,8 @@ pub mod order {
 pub const GROUP_LISTEN: u8 = 30;
 pub const GROUP_MICS: u8 = 31;
 
-/// The ring of the focused control: 2 px, 6 px inside it (V18).
+/// The ring of a focused control that Dictifex draws itself: the kit's outline (V18).
 pub(crate) fn draw_ring(p: &mut Painter<'_>, item: &Focusable) {
-    let area = item.area.inset(p.px(tokens::FOCUS_INSET));
-    p.outline(area, item.ring);
+    let theme = p.theme();
+    focus_outline(&mut p.frame.list, item.area, item.ring, &theme);
 }

@@ -4,9 +4,10 @@
 
 use dictifex_domain::action::Action;
 use dictifex_domain::model::Model;
+use fx_ui::arena::WindowButton;
 
 use crate::focus::{order, FocusKey, Focusable};
-use crate::frame::{Frame, UiState, WindowButton};
+use crate::frame::{UiState, View};
 
 /// The keys that move around the interface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -31,7 +32,7 @@ pub enum Outcome {
 const STEP: f32 = 0.01;
 
 /// The controls in the order of `Tab`.
-fn ordered(frame: &Frame) -> Vec<&Focusable> {
+fn ordered(frame: &View) -> Vec<&Focusable> {
     let mut items: Vec<&Focusable> = frame.focusables.iter().collect();
     items.sort_by_key(|item| item.order);
     items
@@ -43,7 +44,7 @@ pub fn has_focus(ui: &UiState) -> bool {
 }
 
 /// Presses `nav` (with `shift` held) on the last frame.
-pub fn navigate(nav: Nav, shift: bool, model: &Model, frame: &Frame, ui: &mut UiState) -> Outcome {
+pub fn navigate(nav: Nav, shift: bool, model: &Model, frame: &View, ui: &mut UiState) -> Outcome {
     match nav {
         Nav::Tab => {
             visit(shift, frame, ui);
@@ -66,7 +67,7 @@ fn press(ui: &UiState) -> Outcome {
 }
 
 /// `Tab` goes to the next control and `Shift+Tab` to the previous, round the ring.
-fn visit(backwards: bool, frame: &Frame, ui: &mut UiState) {
+fn visit(backwards: bool, frame: &View, ui: &mut UiState) {
     let items = ordered(frame);
     if items.is_empty() {
         return;
@@ -89,7 +90,7 @@ fn visit(backwards: bool, frame: &Frame, ui: &mut UiState) {
 }
 
 /// `←` and `→`: the previous or next option of the group, or the slider.
-fn step(direction: i32, shift: bool, model: &Model, frame: &Frame, ui: &mut UiState) -> Outcome {
+fn step(direction: i32, shift: bool, model: &Model, frame: &View, ui: &mut UiState) -> Outcome {
     if !ui.focus_visible {
         return Outcome::Nothing;
     }
@@ -128,7 +129,7 @@ fn step(direction: i32, shift: bool, model: &Model, frame: &Frame, ui: &mut UiSt
 }
 
 /// If the control is in the main column and out of sight, scrolls to bring it in.
-fn show(item: &Focusable, frame: &Frame, ui: &mut UiState) {
+fn show(item: &Focusable, frame: &View, ui: &mut UiState) {
     if frame.scroll_max == 0 || !order::in_column(item.order) {
         return;
     }

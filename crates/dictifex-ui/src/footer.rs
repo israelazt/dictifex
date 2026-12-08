@@ -284,7 +284,8 @@ fn icon_fill(p: &mut Painter<'_>, icon: Rect, fill: &IconFill, size: i32, primar
         IconFill::None => {}
         IconFill::Disc => {
             let d = side(20.0 / 24.0);
-            p.list
+            p.frame
+                .list
                 .disc(Rect::new(cx - d / 2, cy - d / 2, d, d), p.pal().rec);
         }
         IconFill::Square => {

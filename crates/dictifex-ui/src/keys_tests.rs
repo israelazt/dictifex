@@ -8,13 +8,13 @@ use dictifex_domain::modes::Mode;
 use crate::focus::{order, FocusKey};
 use crate::keys::{navigate, Nav, Outcome};
 use crate::tests::{editing, frame, frame_at};
-use crate::{Frame, Target, UiState};
+use crate::{Target, UiState, View};
 
 fn press(nav: Nav, model: &Model, ui: &mut UiState) -> Outcome {
     navigate(nav, false, model, &frame_at_ui(model, ui), ui)
 }
 
-fn frame_at_ui(model: &Model, ui: &UiState) -> Frame {
+fn frame_at_ui(model: &Model, ui: &UiState) -> View {
     frame(model, ui)
 }
 

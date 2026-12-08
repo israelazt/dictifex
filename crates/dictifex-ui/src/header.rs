@@ -5,10 +5,11 @@ use dictifex_domain::action::Action;
 use dictifex_domain::model::Model;
 use dictifex_domain::modes::Mode;
 use dictifex_domain::texts::{accessible, app};
+use fx_ui::arena::WindowButton;
 use fx_ui::draw::{Align, Rect};
 
 use crate::focus::{order, FocusKey};
-use crate::frame::{Painter, Target, WindowButton};
+use crate::frame::{Painter, Target};
 use crate::icons;
 use crate::tokens::{self};
 
@@ -162,17 +163,18 @@ fn takes_button(p: &mut Painter<'_>, model: &Model, area: Rect) {
 fn window_buttons(p: &mut Painter<'_>, area: Rect) {
     let pal = p.pal();
     let w = area.w / 3;
-    let maximize = if p.cx.ui.maximized {
-        icons::COPY
+    // The focus stays on the middle button whether the window is maximized or not.
+    let (maximize, toggle) = if p.cx.ui.maximized {
+        (icons::COPY, WindowButton::Restore)
     } else {
-        icons::SQUARE
+        (icons::SQUARE, WindowButton::Maximize)
     };
     let items = [
-        (icons::MINUS, WindowButton::Minimize),
-        (maximize, WindowButton::ToggleMaximize),
-        (icons::X, WindowButton::Close),
+        (icons::MINUS, WindowButton::Minimize, WindowButton::Minimize),
+        (maximize, toggle, WindowButton::Maximize),
+        (icons::X, WindowButton::Close, WindowButton::Close),
     ];
-    for (i, (glyph, button)) in items.into_iter().enumerate() {
+    for (i, (glyph, button, key)) in items.into_iter().enumerate() {
         let cell = Rect::new(area.x + i as i32 * w, area.y, w, area.h);
         let color = if p.hovered(cell) {
             pal.text.mix(pal.panel, 0.75)
@@ -181,6 +183,6 @@ fn window_buttons(p: &mut Painter<'_>, area: Rect) {
         };
         p.icon(cell, glyph, tokens::ICON, color);
         p.hit(cell, Target::Window(button));
-        p.focusable(FocusKey::Window(button), cell, (order::WINDOW, 0), pal.text);
+        p.focusable(FocusKey::Window(key), cell, (order::WINDOW, 0), pal.text);
     }
 }

@@ -10,7 +10,7 @@ use dictifex_domain::take::TakeStatus;
 use fx_ui::draw::{Draw, DrawList, Font, Measure, Metrics};
 
 use crate::tokens::{DARK, DICTIFEX_DARK};
-use crate::{seek_sample, slider_level, view, Ctx, Frame, Target, UiState};
+use crate::{seek_sample, slider_level, view, Ctx, Target, UiState, View};
 use fx_ui::draw::Rect;
 
 pub(crate) struct Ruler;
@@ -42,7 +42,7 @@ fn texts(list: &DrawList) -> impl Iterator<Item = &str> {
     })
 }
 
-pub(crate) fn frame(model: &Model, ui: &UiState) -> Frame {
+pub(crate) fn frame(model: &Model, ui: &UiState) -> View {
     let cx = Ctx {
         size: (1440, 810),
         scale: 1.0,
@@ -84,7 +84,7 @@ pub(crate) fn editing() -> Model {
     }
 }
 
-fn actions(frame: &Frame) -> Vec<Action> {
+fn actions(frame: &View) -> Vec<Action> {
     frame
         .hits
         .iter()
@@ -216,7 +216,7 @@ fn with_mic(level: Option<f32>) -> Model {
     }
 }
 
-fn slider_track(frame: &Frame) -> Option<Rect> {
+fn slider_track(frame: &View) -> Option<Rect> {
     frame.hits.iter().find_map(|h| match h.target {
         Target::Level { track } => Some(track),
         _ => None,
@@ -318,7 +318,7 @@ fn the_noise_card_says_how_far_under_the_voice_the_noise_is_once_there_is_a_resu
     assert!(!words(&model).contains("por debajo de la voz"));
 }
 
-pub(crate) fn frame_at(model: &Model, size: (i32, i32), scroll_px: i32) -> Frame {
+pub(crate) fn frame_at(model: &Model, size: (i32, i32), scroll_px: i32) -> View {
     let ui = UiState {
         scroll_px,
         ..UiState::default()

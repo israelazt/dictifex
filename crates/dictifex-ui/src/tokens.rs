@@ -24,9 +24,6 @@ pub const DICTIFEX_LIGHT: DictifexPalette = DictifexPalette {
     wave_off: Rgba::hex(0x8FA2AF),
 };
 
-/// How far inside a control the focus ring is drawn.
-pub const FOCUS_INSET: f32 = 6.0;
-
 pub const HEADER_H: f32 = 4.0;
 pub const RIGHT_PIECE_H: f32 = 3.0;
 pub const CONTROL_H: f32 = 3.0;

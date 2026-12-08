@@ -1,19 +1,15 @@
 //! The frame: what is drawn and what can be clicked, built from the model.
 
+use std::ops::Deref;
+
 use dictifex_domain::action::Action;
 use dictifex_domain::model::Model;
-use fx_ui::draw::{Align, DrawList, Measure, Rect, Rgba, TextRun};
+use fx_ui::arena::WindowButton;
+use fx_ui::draw::{hit_at, Align, Frame, Measure, Rect, Rgba, TextRun};
+use fx_ui::tokens::Mode as ThemeMode;
 
 use crate::focus::{draw_ring, FocusKey, Focusable};
-use crate::tokens::{self, DictifexPalette, Palette, TextStyle};
-
-/// The buttons of the window, which only the window can do.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum WindowButton {
-    Minimize,
-    ToggleMaximize,
-    Close,
-}
+use crate::tokens::{self, DictifexPalette, Palette, TextStyle, Theme};
 
 /// What a click on a place does.
 #[derive(Debug, Clone, PartialEq)]
@@ -34,12 +30,6 @@ pub enum Target {
     Window(WindowButton),
     /// Empty space of the interface that does nothing.
     Nothing,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct Hit {
-    pub area: Rect,
-    pub target: Target,
 }
 
 /// What the window remembers about the interface that is not the model.
@@ -69,10 +59,10 @@ pub struct Ctx<'a> {
     pub ui: &'a UiState,
 }
 
+/// One frame of the interface: what the kit's frame holds, and what Dictifex adds to it.
 #[derive(Debug, Clone, PartialEq, Default)]
-pub struct Frame {
-    pub list: DrawList,
-    pub hits: Vec<Hit>,
+pub struct View {
+    pub frame: Frame<Target>,
     /// How far the main column can scroll: 0 when everything fits.
     pub scroll_max: i32,
     /// The controls the keyboard reaches.
@@ -81,14 +71,18 @@ pub struct Frame {
     pub column: (i32, i32),
 }
 
-impl Frame {
+impl Deref for View {
+    type Target = Frame<Target>;
+
+    fn deref(&self) -> &Frame<Target> {
+        &self.frame
+    }
+}
+
+impl View {
     /// What a click at (`x`, `y`) does: the last place drawn there wins.
-    pub fn target_at(&self, x: i32, y: i32) -> Option<&Target> {
-        self.hits
-            .iter()
-            .rev()
-            .find(|hit| hit.area.contains(x, y))
-            .map(|hit| &hit.target)
+    pub fn target_at(&self, x: i32, y: i32) -> Option<Target> {
+        hit_at(&self.frame.hits, x, y)
     }
 
     /// Whether the pointer is over something that does something (a hand, not an arrow).
@@ -100,12 +94,12 @@ impl Frame {
     }
 }
 
-/// The sample a click on a waveform means.
 /// The volume, 0.0 to 1.0, that a pointer at `x` means on a slider whose line is `track`.
 pub fn slider_level(track: Rect, x: i32) -> f32 {
     ((x - track.x) as f32 / track.w.max(1) as f32).clamp(0.0, 1.0)
 }
 
+/// The sample a click on a waveform means.
 pub fn seek_sample(area: Rect, total: usize, x: i32) -> usize {
     if area.w <= 0 {
         return 0;
@@ -117,8 +111,7 @@ pub fn seek_sample(area: Rect, total: usize, x: i32) -> usize {
 /// Draws and records the places of one frame.
 pub(crate) struct Painter<'a> {
     pub cx: &'a Ctx<'a>,
-    pub list: DrawList,
-    pub hits: Vec<Hit>,
+    pub frame: Frame<Target>,
     pub scroll_max: i32,
     pub focusables: Vec<Focusable>,
 }
@@ -127,8 +120,7 @@ impl<'a> Painter<'a> {
     fn new(cx: &'a Ctx<'a>) -> Self {
         Self {
             cx,
-            list: DrawList::default(),
-            hits: Vec::new(),
+            frame: Frame::default(),
             scroll_max: 0,
             focusables: Vec::new(),
         }
@@ -155,7 +147,7 @@ impl<'a> Painter<'a> {
     }
 
     pub fn fill(&mut self, area: Rect, color: Rgba) {
-        self.list.fill(area, color);
+        self.frame.list.fill(area, color);
     }
 
     pub fn text(&mut self, area: Rect, align: Align, text: &str, style: TextStyle, color: Rgba) {
@@ -164,9 +156,9 @@ impl<'a> Painter<'a> {
             ..TextRun::new(style.font(self.cx.scale), color)
         };
         if style.upper {
-            self.list.text_upper(area, text, run);
+            self.frame.list.text_upper(area, text, run);
         } else {
-            self.list.text(area, text, run);
+            self.frame.list.text(area, text, run);
         }
     }
 
@@ -174,7 +166,7 @@ impl<'a> Painter<'a> {
     pub fn paragraph(&mut self, area: Rect, text: &str, style: TextStyle, color: Rgba, max: u8) {
         let line = style.line_height(self.cx.scale) as u16;
         let run = TextRun::new(style.font(self.cx.scale), color).wrap(line, max);
-        self.list.text(area, text, run);
+        self.frame.list.text(area, text, run);
     }
 
     /// How many lines of `style` fit in `height`, one at least.
@@ -205,11 +197,26 @@ impl<'a> Painter<'a> {
 
     pub fn icon(&mut self, area: Rect, glyph: char, logical_px: f32, color: Rgba) {
         let size = tokens::px(logical_px, self.cx.scale) as u16;
-        self.list.icon(area, glyph, size, color);
+        self.frame.list.icon(area, glyph, size, color);
     }
 
     pub fn hit(&mut self, area: Rect, target: Target) {
-        self.hits.push(Hit { area, target });
+        self.frame.hit(area, target);
+    }
+
+    /// The style of the kit's components for this frame.
+    pub fn theme(&self) -> Theme {
+        let mode = if *self.cx.palette == tokens::LIGHT {
+            ThemeMode::Light
+        } else {
+            ThemeMode::Dark
+        };
+        Theme {
+            mode,
+            palette: *self.cx.palette,
+            scale: self.cx.scale,
+            reduced_motion: false,
+        }
     }
 
     /// A control the keyboard can reach.
@@ -227,18 +234,15 @@ impl<'a> Painter<'a> {
         self.hit(area, Target::Do(action));
     }
 
-    /// A rectangle with a 2 px outline inside it (V5), drawn with four fills.
+    /// A rectangle with a 2 px outline inside it (V5).
     pub fn outline(&mut self, area: Rect, color: Rgba) {
-        let t = self.px(tokens::STROKE_FIELD);
-        self.fill(Rect::new(area.x, area.y, area.w, t), color);
-        self.fill(Rect::new(area.x, area.bottom() - t, area.w, t), color);
-        self.fill(Rect::new(area.x, area.y, t, area.h), color);
-        self.fill(Rect::new(area.right() - t, area.y, t, area.h), color);
+        let thickness = self.px(tokens::STROKE_FIELD);
+        self.frame.list.outline(area, thickness, color);
     }
 }
 
 /// The whole interface for this model.
-pub fn view(model: &Model, cx: &Ctx<'_>) -> Frame {
+pub fn view(model: &Model, cx: &Ctx<'_>) -> View {
     let mut p = Painter::new(cx);
     let (w, h) = cx.size;
     p.fill(Rect::new(0, 0, w, h), cx.palette.background);
@@ -265,9 +269,8 @@ pub fn view(model: &Model, cx: &Ctx<'_>) -> Frame {
             draw_ring(&mut p, &item);
         }
     }
-    Frame {
-        list: p.list,
-        hits: p.hits,
+    View {
+        frame: p.frame,
         scroll_max: p.scroll_max,
         focusables: p.focusables,
         column,
