@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use dictifex_domain::action::Action;
 use dictifex_domain::audio::SampleRange;
-use dictifex_domain::draw::{Draw, Font, Measure};
+use dictifex_domain::draw::{Draw, DrawList, Font, Measure, Metrics};
 use dictifex_domain::model::{Model, OpenView, TakeRow};
 use dictifex_domain::modes::Mode;
 use dictifex_domain::peaks::Peaks;
@@ -17,8 +17,29 @@ pub(crate) struct Ruler;
 
 impl Measure for Ruler {
     fn width(&self, text: &str, font: Font) -> i32 {
-        (text.chars().count() as u32 * font.size_px / 2) as i32
+        (text.chars().count() as u32 * u32::from(font.size_px) / 2) as i32
     }
+
+    fn metrics(&self, font: Font) -> Metrics {
+        let size = i32::from(font.size_px);
+        Metrics {
+            ascent: size,
+            descent: size / 4,
+            cap_height: size * 3 / 4,
+        }
+    }
+
+    fn wrapped_height(&self, text: &str, font: Font, width: i32, line_height: i32) -> i32 {
+        (self.width(text, font) / width.max(1) + 1) * line_height
+    }
+}
+
+/// The words of a list, in the order they are painted.
+fn texts(list: &DrawList) -> impl Iterator<Item = &str> {
+    list.items().filter_map(|d| match d {
+        Draw::Text { span, .. } => Some(list.str(*span)),
+        _ => None,
+    })
 }
 
 pub(crate) fn frame(model: &Model, ui: &UiState) -> Frame {
@@ -159,7 +180,7 @@ fn the_mic_list_is_drawn_over_everything_and_picks_a_microphone() {
 #[test]
 fn every_colour_is_opaque_and_every_text_is_inside_the_window() {
     let f = frame(&editing(), &UiState::default());
-    for draw in &f.list.0 {
+    for draw in f.list.items() {
         if let Draw::Text { area, .. } | Draw::Icon { area, .. } = draw {
             assert!(area.w > 0 && area.h > 0, "{draw:?}");
             assert!(area.x < 1440 && area.y < 810, "{draw:?}");
@@ -177,11 +198,7 @@ fn a_toast_is_drawn_and_takes_no_clicks() {
     });
     let with = frame(&model, &UiState::default());
     assert_eq!(with.hits.len(), before);
-    assert!(with
-        .list
-        .0
-        .iter()
-        .any(|d| matches!(d, Draw::Text { text, .. } if text == "Toma 1 guardada")));
+    assert!(texts(&with.list).any(|text| text == "Toma 1 guardada"));
 }
 
 fn with_mic(level: Option<f32>) -> Model {
@@ -230,11 +247,7 @@ fn the_volume_slider_maps_the_pointer_to_a_level() {
 #[test]
 fn the_percentage_shown_is_the_level() {
     let f = frame(&with_mic(Some(0.724)), &UiState::default());
-    assert!(f
-        .list
-        .0
-        .iter()
-        .any(|d| matches!(d, Draw::Text { text, .. } if text == "72 %")));
+    assert!(texts(&f.list).any(|text| text == "72 %"));
 }
 
 #[test]
@@ -278,14 +291,7 @@ fn a_low_window_still_offers_every_card() {
 fn the_noise_card_says_how_far_under_the_voice_the_noise_is_once_there_is_a_result() {
     use dictifex_domain::events::NoiseDistance;
     let words = |model: &Model| -> String {
-        frame(model, &UiState::default())
-            .list
-            .0
-            .iter()
-            .filter_map(|d| match d {
-                Draw::Text { text, .. } => Some(text.as_str()),
-                _ => None,
-            })
+        texts(&frame(model, &UiState::default()).list)
             .collect::<Vec<_>>()
             .join("|")
     };

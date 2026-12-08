@@ -2,7 +2,7 @@
 
 use dictifex_domain::action::Action;
 use dictifex_domain::choices::footer_summary;
-use dictifex_domain::draw::{Align, Rect, Rgb};
+use dictifex_domain::draw::{Align, Rect, Rgba};
 use dictifex_domain::model::Model;
 use dictifex_domain::modes::Mode;
 use dictifex_domain::texts::{edit, record};
@@ -159,7 +159,7 @@ fn draw_summary(p: &mut Painter<'_>, area: Rect, foot: &Foot, model: &Model) {
     let title = Rect::new(area.x + pad, area.y + p.rem(0.5), inner_w, title_h);
     // Two lines are allowed; a longer summary goes down a size.
     let style = p.fit(&foot.summary, tokens::SUMMARY, 2 * inner_w - p.rem(2.0));
-    p.text(title, Align::Left, &foot.summary, style, pal.texto);
+    p.text(title, Align::Start, &foot.summary, style, pal.texto);
     let hint = Rect::new(
         area.x + pad,
         area.bottom() - hint_h - p.rem(0.5),
@@ -171,7 +171,7 @@ fn draw_summary(p: &mut Painter<'_>, area: Rect, foot: &Foot, model: &Model) {
     } else {
         pal.texto_sec
     };
-    p.text(hint, Align::Left, &foot.summary_hint, tokens::SMALL, color);
+    p.text(hint, Align::Start, &foot.summary_hint, tokens::SMALL, color);
 }
 
 fn draw_button(p: &mut Painter<'_>, area: Rect, button: &Button, primary: bool, model: &Model) {
@@ -220,7 +220,7 @@ fn button_words(
     p: &mut Painter<'_>,
     area: Rect,
     text_x: i32,
-    (button, primary, fg, hint_color): (&Button, bool, Rgb, Rgb),
+    (button, primary, fg, hint_color): (&Button, bool, Rgba, Rgba),
 ) {
     let pad = if area.w < p.rem(16.0) {
         p.rem(1.0)
@@ -240,14 +240,14 @@ fn button_words(
     let top = area.y + (area.h - block) / 2;
     p.text(
         Rect::new(text_x, top, w, title_h),
-        Align::Left,
+        Align::Start,
         button.title,
         style,
         fg,
     );
     p.text(
         Rect::new(text_x, top + title_h, w, hint_h),
-        Align::Left,
+        Align::Start,
         &button.hint,
         tokens::SMALL,
         hint_color,
@@ -260,7 +260,7 @@ fn button_colors(
     primary: bool,
     enabled: bool,
     model: &Model,
-) -> (Rgb, Rgb) {
+) -> (Rgba, Rgba) {
     let pal = p.pal();
     if !enabled {
         return (pal.panel2, pal.texto_sec);

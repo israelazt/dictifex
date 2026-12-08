@@ -56,7 +56,7 @@ fn main() {
         std::fs::create_dir_all(folder).expect("folder");
     }
     std::fs::write(&out, png).expect("write");
-    println!("{out}: {pw}x{ph}, {} draws", frame.list.0.len());
+    println!("{out}: {pw}x{ph}, {} draws", frame.list.items().count());
 }
 
 #[cfg(not(windows))]

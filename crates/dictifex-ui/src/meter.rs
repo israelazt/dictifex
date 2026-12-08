@@ -18,7 +18,7 @@ pub(crate) fn draw(p: &mut Painter<'_>, model: &Model, whole: Rect) {
     level_slider(p, model, slider);
     let pad = p.rem(2.0);
     let label = Rect::new(card.x + pad, card.y, p.rem(4.0), card.h);
-    p.text(label, Align::Left, record::LEVEL, tokens::BODY, pal.texto);
+    p.text(label, Align::Start, record::LEVEL, tokens::BODY, pal.texto);
     let status_w = p.rem(tokens::METER_STATUS_W);
     let segs_x = card.x + pad + p.rem(4.0) + p.rem(1.0);
     let segs_right = card.right() - pad - status_w - pad;
@@ -46,7 +46,7 @@ pub(crate) fn draw(p: &mut Painter<'_>, model: &Model, whole: Rect) {
         MeterStatus::TooLoud => (record::LEVEL_HIGH, pal.alerta_texto),
     };
     let area = Rect::new(card.right() - pad - status_w, card.y, status_w, card.h);
-    p.text(area, Align::Left, text, tokens::BODY, color);
+    p.text(area, Align::Start, text, tokens::BODY, color);
     let _ = BLANCO;
 }
 
@@ -58,7 +58,7 @@ fn level_slider(p: &mut Painter<'_>, model: &Model, row: Rect) {
     let label = Rect::new(row.x + pad, row.y, label_w, row.h - p.rem(0.5));
     p.text(
         label,
-        Align::Left,
+        Align::Start,
         record::INPUT_LEVEL,
         tokens::SMALL,
         pal.texto_sec,
@@ -77,13 +77,13 @@ fn level_slider(p: &mut Painter<'_>, model: &Model, row: Rect) {
         row.h - p.rem(0.5),
     );
     let Some(level) = model.mic_level else {
-        p.text(percent, Align::Left, "—", tokens::SMALL, pal.texto_sec);
+        p.text(percent, Align::Start, "—", tokens::SMALL, pal.texto_sec);
         return;
     };
     let usable = model.recording.is_none();
     slider_knob(p, track, level, usable);
     let text = format!("{} %", (level * 100.0).round());
-    p.text(percent, Align::Left, &text, tokens::SMALL, pal.texto);
+    p.text(percent, Align::Start, &text, tokens::SMALL, pal.texto);
     if usable {
         let reach = Rect::new(
             track.x - p.rem(0.5),

@@ -1,7 +1,7 @@
 //! The frame: what is drawn and what can be clicked, built from the model.
 
 use dictifex_domain::action::Action;
-use dictifex_domain::draw::{Align, DrawList, Measure, Rect, Rgb};
+use dictifex_domain::draw::{Align, DrawList, Measure, Rect, Rgba, TextRun};
 use dictifex_domain::model::Model;
 
 use crate::focus::{draw_ring, FocusKey, Focusable};
@@ -149,13 +149,17 @@ impl<'a> Painter<'a> {
         self.cx.ui.pointer.is_some_and(|(x, y)| area.contains(x, y))
     }
 
-    pub fn fill(&mut self, area: Rect, color: Rgb) {
+    pub fn fill(&mut self, area: Rect, color: Rgba) {
         self.list.fill(area, color);
     }
 
-    pub fn text(&mut self, area: Rect, align: Align, text: &str, style: TextStyle, color: Rgb) {
+    pub fn text(&mut self, area: Rect, align: Align, text: &str, style: TextStyle, color: Rgba) {
         let font = style.font(self.cx.scale);
-        self.list.text(area, align, &style.apply(text), font, color);
+        let run = TextRun {
+            align,
+            ..TextRun::new(font, color)
+        };
+        self.list.text(area, &style.apply(text), run);
     }
 
     pub fn width(&self, text: &str, style: TextStyle) -> i32 {
@@ -176,8 +180,8 @@ impl<'a> Painter<'a> {
         style
     }
 
-    pub fn icon(&mut self, area: Rect, glyph: char, logical_px: f32, color: Rgb) {
-        let size = tokens::px(logical_px, self.cx.scale) as u32;
+    pub fn icon(&mut self, area: Rect, glyph: char, logical_px: f32, color: Rgba) {
+        let size = tokens::px(logical_px, self.cx.scale) as u16;
         self.list.icon(area, glyph, size, color);
     }
 
@@ -186,7 +190,7 @@ impl<'a> Painter<'a> {
     }
 
     /// A control the keyboard can reach.
-    pub fn focusable(&mut self, key: FocusKey, area: Rect, place: (u8, u8), ring: Rgb) {
+    pub fn focusable(&mut self, key: FocusKey, area: Rect, place: (u8, u8), ring: Rgba) {
         self.focusables.push(Focusable {
             key,
             area,
@@ -201,7 +205,7 @@ impl<'a> Painter<'a> {
     }
 
     /// A rectangle with a 2 px outline inside it (V5), drawn with four fills.
-    pub fn outline(&mut self, area: Rect, color: Rgb) {
+    pub fn outline(&mut self, area: Rect, color: Rgba) {
         let t = self.px(tokens::STROKE_LINE);
         self.fill(Rect::new(area.x, area.y, area.w, t), color);
         self.fill(Rect::new(area.x, area.bottom() - t, area.w, t), color);

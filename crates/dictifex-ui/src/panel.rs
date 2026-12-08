@@ -23,7 +23,7 @@ pub(crate) fn draw(p: &mut Painter<'_>, model: &Model) {
     let heading = Rect::new(area.x + pad, area.y + p.rem(1.0), w / 2, p.rem(3.0));
     p.text(
         heading,
-        Align::Left,
+        Align::Start,
         app::TAKES_UPPER,
         tokens::HEADING,
         pal.texto,
@@ -51,7 +51,13 @@ pub(crate) fn draw(p: &mut Painter<'_>, model: &Model) {
         w - 2 * pad,
         foot_h,
     );
-    p.text(foot, Align::Left, panel::FOOT, tokens::SMALL, pal.texto_sec);
+    p.text(
+        foot,
+        Align::Start,
+        panel::FOOT,
+        tokens::SMALL,
+        pal.texto_sec,
+    );
     rows(p, model, area, foot.y);
 }
 
@@ -100,14 +106,14 @@ fn normal(p: &mut Painter<'_>, take: &TakeRow, area: Rect, name: Rect, status: R
     let pal = p.pal();
     p.text(
         name,
-        Align::Left,
+        Align::Start,
         &take.name,
         tokens::BODY_STRONG,
         pal.texto,
     );
     p.text(
         status,
-        Align::Left,
+        Align::Start,
         &take.status.text(),
         tokens::SMALL,
         pal.texto,
@@ -123,7 +129,7 @@ fn normal(p: &mut Painter<'_>, take: &TakeRow, area: Rect, name: Rect, status: R
         let _ = (accessible::RENAME, accessible::DELETE);
     } else {
         let duration = timecode::short(take.duration_samples, 48_000);
-        p.text(name, Align::Right, &duration, tokens::SMALL, pal.texto);
+        p.text(name, Align::End, &duration, tokens::SMALL, pal.texto);
     }
 }
 
@@ -131,7 +137,7 @@ fn confirm(p: &mut Painter<'_>, take: &TakeRow, name: Rect, status: Rect) {
     let pal = p.pal();
     p.text(
         name,
-        Align::Left,
+        Align::Start,
         &panel::confirm_delete(&take.name),
         tokens::BODY_STRONG,
         pal.texto,
@@ -175,12 +181,12 @@ fn rename(p: &mut Painter<'_>, model: &Model, name: Rect, status: Rect) {
     let typed = format!("{}|", p.cx.ui.rename_text);
     p.text(
         field.inset(p.px(4.0)),
-        Align::Left,
+        Align::Start,
         &typed,
         tokens::BODY_STRONG,
         pal.texto,
     );
     if let Some(error) = model.renaming.as_ref().and_then(|r| r.error.as_ref()) {
-        p.text(status, Align::Left, error, tokens::SMALL, pal.alerta_texto);
+        p.text(status, Align::Start, error, tokens::SMALL, pal.alerta_texto);
     }
 }

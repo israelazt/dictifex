@@ -90,9 +90,9 @@ fn titles(p: &mut Painter<'_>, l: &Layout, title: &str, subtitle: &str) {
     let pal = p.pal();
     let w = (l.x1 - l.x0) / 2;
     let title_area = Rect::new(l.x0, l.title_y, w, p.rem(3.0));
-    p.text(title_area, Align::Left, title, tokens::TITLE, pal.texto);
+    p.text(title_area, Align::Start, title, tokens::TITLE, pal.texto);
     let sub = Rect::new(l.x0, l.title_y + p.rem(3.25), w, p.rem(1.75));
-    p.text(sub, Align::Left, subtitle, tokens::SMALL, pal.texto_sec);
+    p.text(sub, Align::Start, subtitle, tokens::SMALL, pal.texto_sec);
 }
 
 // ---- record
@@ -176,7 +176,7 @@ fn mic_select(p: &mut Painter<'_>, model: &Model, l: &Layout, subtitle_end: i32)
     if label.x > subtitle_end + p.rem(1.0) {
         p.text(
             label,
-            Align::Right,
+            Align::End,
             app::MICROPHONE,
             tokens::SMALL,
             pal.texto_sec,
@@ -187,7 +187,7 @@ fn mic_select(p: &mut Painter<'_>, model: &Model, l: &Layout, subtitle_end: i32)
     let name = Rect::new(area.x + p.rem(1.0), area.y, area.w - p.rem(3.5), area.h);
     p.text(
         name,
-        Align::Left,
+        Align::Start,
         &mic_name(model),
         tokens::BODY_STRONG,
         pal.texto,
@@ -215,7 +215,7 @@ pub(crate) fn draw_mic_list(p: &mut Painter<'_>, model: &Model) {
     p.outline(list, pal.borde);
     if model.mics.is_empty() {
         let row = Rect::new(list.x + p.rem(1.0), list.y, list.w - p.rem(2.0), row_h);
-        p.text(row, Align::Left, app::NO_MIC, tokens::BODY, pal.texto_sec);
+        p.text(row, Align::Start, app::NO_MIC, tokens::BODY, pal.texto_sec);
         return;
     }
     for (i, mic) in model.mics.iter().enumerate() {
@@ -237,7 +237,7 @@ pub(crate) fn draw_mic_list(p: &mut Painter<'_>, model: &Model) {
             tokens::BODY
         };
         let text = Rect::new(row.x + p.rem(1.0), row.y, row.w - p.rem(2.0), row.h);
-        p.text(text, Align::Left, &mic.name, style, pal.texto);
+        p.text(text, Align::Start, &mic.name, style, pal.texto);
         p.act(row, Action::SelectMic(mic.id.clone()));
         let key = FocusKey::Do(Action::SelectMic(mic.id.clone()));
         p.focusable(key, row, (order::TOP, GROUP_MICS), pal.texto);
@@ -344,7 +344,7 @@ fn listen_group(p: &mut Painter<'_>, model: &Model, l: &Layout) {
     let label = Rect::new(group.x - label_w - p.rem(1.0), group.y, label_w, group.h);
     p.text(
         label,
-        Align::Right,
+        Align::End,
         edit::LISTEN_TITLE,
         tokens::SMALL,
         pal.texto_sec,

@@ -2,7 +2,7 @@
 //! (V16), and the ring that shows where the focus is (V18).
 
 use dictifex_domain::action::Action;
-use dictifex_domain::draw::{Rect, Rgb};
+use dictifex_domain::draw::{Rect, Rgba};
 
 use crate::frame::{Painter, WindowButton};
 use crate::tokens;
@@ -31,7 +31,7 @@ pub struct Focusable {
     /// Controls of one group (the options of a card) are moved among with `←` and `→`; 0 is none.
     pub group: u8,
     /// The colour of the ring: the one of the control's own text.
-    pub ring: Rgb,
+    pub ring: Rgba,
 }
 
 /// The places of the order of `Tab`.

@@ -1,25 +1,25 @@
 //! The only place with a colour, a measure or a size of letter (V1): the palettes, the scale and
 //! the text styles.
 
-use dictifex_domain::draw::{Font, Rgb, Weight};
+use dictifex_domain::draw::{Font, Rgba, Weight};
 
 /// One field per token. All colours are opaque (V2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Palette {
-    pub fondo: Rgb,
-    pub panel: Rgb,
-    pub panel2: Rgb,
-    pub banda: Rgb,
-    pub texto: Rgb,
-    pub texto_sec: Rgb,
-    pub acento_texto: Rgb,
-    pub borde: Rgb,
-    pub alerta_texto: Rgb,
-    pub onda_apagada: Rgb,
+    pub fondo: Rgba,
+    pub panel: Rgba,
+    pub panel2: Rgba,
+    pub banda: Rgba,
+    pub texto: Rgba,
+    pub texto_sec: Rgba,
+    pub acento_texto: Rgba,
+    pub borde: Rgba,
+    pub alerta_texto: Rgba,
+    pub onda_apagada: Rgba,
 }
 
-const fn hex(value: u32) -> Rgb {
-    Rgb((value >> 16) as u8, (value >> 8) as u8, value as u8)
+const fn hex(value: u32) -> Rgba {
+    Rgba::hex(value)
 }
 
 pub const DARK: Palette = Palette {
@@ -49,12 +49,12 @@ pub const LIGHT: Palette = Palette {
 };
 
 /// The colours that are the same in both themes.
-pub const ACENTO: Rgb = hex(0x00E5A8);
-pub const TINTA_ACENTO: Rgb = hex(0x04231A);
-pub const GRABAR: Rgb = hex(0xC9302A);
-pub const ONDA_GRABANDO: Rgb = hex(0xF0473C);
-pub const MEDIDOR_MEDIO: Rgb = hex(0xFFB45C);
-pub const BLANCO: Rgb = hex(0xFFFFFF);
+pub const ACENTO: Rgba = hex(0x00E5A8);
+pub const TINTA_ACENTO: Rgba = hex(0x04231A);
+pub const GRABAR: Rgba = hex(0xC9302A);
+pub const ONDA_GRABANDO: Rgba = hex(0xF0473C);
+pub const MEDIDOR_MEDIO: Rgba = hex(0xFFB45C);
+pub const BLANCO: Rgba = hex(0xFFFFFF);
 
 /// Logical pixels in a rem.
 pub const REM_PX: f32 = 16.0;
@@ -109,10 +109,7 @@ pub struct TextStyle {
 
 impl TextStyle {
     pub fn font(self, scale: f32) -> Font {
-        Font {
-            size_px: rem(self.size_rem, scale).max(1) as u32,
-            weight: self.weight,
-        }
+        Font::ui(rem(self.size_rem, scale).max(1) as u16, self.weight)
     }
 
     /// The next size down of the scale, for text that does not fit; `None` at the smallest.
@@ -154,7 +151,7 @@ pub const BODY_STRONG: TextStyle = style(1.25, Weight::ExtraBold, false);
 pub const SMALL: TextStyle = style(1.0, Weight::SemiBold, false);
 
 /// The relative luminance of a colour (WCAG).
-pub fn luminance(color: Rgb) -> f64 {
+pub fn luminance(color: Rgba) -> f64 {
     let channel = |c: u8| {
         let s = f64::from(c) / 255.0;
         if s <= 0.03928 {
@@ -163,11 +160,11 @@ pub fn luminance(color: Rgb) -> f64 {
             ((s + 0.055) / 1.055).powf(2.4)
         }
     };
-    0.2126 * channel(color.0) + 0.7152 * channel(color.1) + 0.0722 * channel(color.2)
+    0.2126 * channel(color.r) + 0.7152 * channel(color.g) + 0.0722 * channel(color.b)
 }
 
 /// The WCAG contrast ratio of two colours.
-pub fn contrast(a: Rgb, b: Rgb) -> f64 {
+pub fn contrast(a: Rgba, b: Rgba) -> f64 {
     let (la, lb) = (luminance(a), luminance(b));
     let (hi, lo) = if la > lb { (la, lb) } else { (lb, la) };
     (hi + 0.05) / (lo + 0.05)
@@ -177,7 +174,7 @@ pub fn contrast(a: Rgb, b: Rgb) -> f64 {
 mod tests {
     use super::*;
 
-    fn pairs(p: &Palette) -> Vec<(&'static str, Rgb, Rgb)> {
+    fn pairs(p: &Palette) -> Vec<(&'static str, Rgba, Rgba)> {
         vec![
             ("texto/fondo", p.texto, p.fondo),
             ("texto/panel", p.texto, p.panel),
@@ -206,8 +203,8 @@ mod tests {
 
     #[test]
     fn the_dark_palette_is_the_one_of_the_design() {
-        assert_eq!(DARK.fondo, Rgb(0x0A, 0x12, 0x1A));
-        assert_eq!(ACENTO, Rgb(0x00, 0xE5, 0xA8));
+        assert_eq!(DARK.fondo, Rgba::hex(0x0A121A));
+        assert_eq!(ACENTO, Rgba::hex(0x00E5A8));
     }
 
     #[test]

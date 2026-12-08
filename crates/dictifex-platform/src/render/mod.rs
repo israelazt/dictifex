@@ -11,7 +11,8 @@ mod text;
 
 use std::rc::Rc;
 
-use dictifex_domain::draw::{Align, Draw, DrawList, Font, Rect, Rgb, Weight};
+use dictifex_domain::draw::{Align, Draw, DrawList, Font, Rect, Rgba, Weight};
+use dictifex_domain::log_warn;
 use windows::Win32::Foundation::HWND;
 use windows::Win32::Graphics::Direct2D::Common::{
     D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_COLOR_F, D2D1_PIXEL_FORMAT, D2D_RECT_F, D2D_SIZE_U,
@@ -41,12 +42,12 @@ fn failed(call: &'static str) -> impl Fn(windows::core::Error) -> String {
     move |error| format!("{call}: {error}")
 }
 
-fn color(rgb: Rgb) -> D2D1_COLOR_F {
+fn color(rgba: Rgba) -> D2D1_COLOR_F {
     D2D1_COLOR_F {
-        r: f32::from(rgb.0) / 255.0,
-        g: f32::from(rgb.1) / 255.0,
-        b: f32::from(rgb.2) / 255.0,
-        a: 1.0,
+        r: f32::from(rgba.r) / 255.0,
+        g: f32::from(rgba.g) / 255.0,
+        b: f32::from(rgba.b) / 255.0,
+        a: f32::from(rgba.a) / 255.0,
     }
 }
 
@@ -64,7 +65,7 @@ struct Pen<'a> {
 }
 
 impl Pen<'_> {
-    fn fill(&self, area: Rect, c: Rgb) {
+    fn fill(&self, area: Rect, c: Rgba) {
         // SAFETY: plain calls on a live target and brush.
         unsafe {
             self.brush.SetColor(&color(c));
@@ -73,7 +74,7 @@ impl Pen<'_> {
         }
     }
 
-    fn text(&self, area: Rect, wide: &[u16], format: &IDWriteTextFormat, c: Rgb) {
+    fn text(&self, area: Rect, wide: &[u16], format: &IDWriteTextFormat, c: Rgba) {
         // SAFETY: plain calls on a live target and brush; the text lives through them.
         unsafe {
             self.brush.SetColor(&color(c));
@@ -88,7 +89,7 @@ impl Pen<'_> {
         }
     }
 
-    fn disc(&self, area: Rect, c: Rgb) {
+    fn disc(&self, area: Rect, c: Rgba) {
         let ellipse = D2D1_ELLIPSE {
             point: Vector2 {
                 X: area.x as f32 + area.w as f32 / 2.0,
@@ -104,19 +105,13 @@ impl Pen<'_> {
         }
     }
 
-    fn draw(&self, item: &Draw) {
+    fn draw(&self, list: &DrawList, item: &Draw) {
         match item {
             Draw::Fill { area, color } => self.fill(*area, *color),
-            Draw::Text {
-                area,
-                align,
-                text,
-                font,
-                color,
-            } => {
-                if let Some(format) = self.fonts.format(*font, *align, false) {
-                    let wide: Vec<u16> = text.encode_utf16().collect();
-                    self.text(*area, &wide, &format, *color);
+            Draw::Text { area, span, run } => {
+                if let Some(format) = self.fonts.format(run.font, run.align, false) {
+                    let wide: Vec<u16> = list.str(*span).encode_utf16().collect();
+                    self.text(*area, &wide, &format, run.color);
                 }
             }
             Draw::Icon {
@@ -125,10 +120,7 @@ impl Pen<'_> {
                 size_px,
                 color,
             } => {
-                let font = Font {
-                    size_px: *size_px,
-                    weight: Weight::Medium,
-                };
+                let font = Font::ui(*size_px, Weight::Medium);
                 if let Some(format) = self.fonts.format(font, Align::Center, true) {
                     let mut buffer = [0_u16; 2];
                     let wide: &[u16] = glyph.encode_utf16(&mut buffer);
@@ -136,6 +128,7 @@ impl Pen<'_> {
                 }
             }
             Draw::Disc { area, color } => self.disc(*area, *color),
+            Draw::Shape { .. } => log_warn!("a shape is not painted"),
         }
     }
 }
@@ -149,8 +142,8 @@ fn paint(target: &ID2D1RenderTarget, brush: &ID2D1SolidColorBrush, fonts: &Fonts
         brush,
         fonts,
     };
-    for item in &list.0 {
-        pen.draw(item);
+    for item in list.items() {
+        pen.draw(list, item);
     }
 }
 
@@ -192,7 +185,7 @@ impl WindowRenderer {
         // SAFETY: the coordinates are physical pixels, so one device pixel is one unit.
         unsafe { target.SetDpi(96.0, 96.0) };
         // SAFETY: a live target.
-        let brush = unsafe { target.CreateSolidColorBrush(&color(Rgb(0, 0, 0)), None) }
+        let brush = unsafe { target.CreateSolidColorBrush(&color(Rgba::hex(0)), None) }
             .map_err(failed("CreateSolidColorBrush"))?;
         Ok(Self {
             target,
@@ -262,7 +255,7 @@ pub fn snapshot(
     let target = unsafe { factory.CreateWicBitmapRenderTarget(&bitmap, &properties) }
         .map_err(failed("CreateWicBitmapRenderTarget"))?;
     // SAFETY: a live target.
-    let brush = unsafe { target.CreateSolidColorBrush(&color(Rgb(0, 0, 0)), None) }
+    let brush = unsafe { target.CreateSolidColorBrush(&color(Rgba::hex(0)), None) }
         .map_err(failed("CreateSolidColorBrush"))?;
     // SAFETY: BeginDraw and EndDraw around the painting, on a live target.
     unsafe { target.BeginDraw() };

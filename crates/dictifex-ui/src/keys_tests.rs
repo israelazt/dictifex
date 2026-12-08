@@ -168,7 +168,8 @@ fn the_ring_is_drawn_only_after_a_key_and_a_control_out_of_sight_is_scrolled_to(
         focus_visible: true,
         ..hidden.clone()
     };
-    assert!(frame(&model, &shown).list.0.len() > frame(&model, &hidden).list.0.len());
+    let drawn = |ui: &UiState| frame(&model, ui).list.items().count();
+    assert!(drawn(&shown) > drawn(&hidden));
     // In a low window the last card is out of sight until the focus gets there.
     let low = frame_at(&model, (960, 600), 0);
     assert!(low.scroll_max > 0);

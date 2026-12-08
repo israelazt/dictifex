@@ -1,6 +1,6 @@
 //! The waveform card: the time ruler, the bars, the noise sample and the head (V12, V13, V14).
 
-use dictifex_domain::draw::{Align, Rect, Rgb};
+use dictifex_domain::draw::{Align, Rect, Rgba};
 use dictifex_domain::peaks::bar_count;
 use dictifex_domain::texts::edit;
 use dictifex_domain::timecode;
@@ -16,8 +16,8 @@ pub(crate) struct WaveSpec {
     /// The height of each bar, 0.0 to 1.0; fewer than the bars the card has leaves the rest empty.
     pub bars: Vec<f32>,
     /// The colour of what was played and of what is pending.
-    pub played: Rgb,
-    pub pending: Rgb,
+    pub played: Rgba,
+    pub pending: Rgba,
     /// The head, as a fraction of the card.
     pub head: f32,
     /// The noise sample, as fractions of the card.
@@ -97,9 +97,9 @@ fn ruler(p: &mut Painter<'_>, card: Rect, area: Rect, spec: &WaveSpec) {
         let w = p.width(&label, tokens::SMALL) + 4;
         let center = area.x + (f64::from(mark) / seconds * f64::from(area.w)) as i32;
         let (x, align) = if mark == 0 {
-            (card.x + edge, Align::Left)
+            (card.x + edge, Align::Start)
         } else if center + w / 2 > card.right() - edge {
-            (card.right() - edge - w, Align::Right)
+            (card.right() - edge - w, Align::End)
         } else {
             (center - w / 2, Align::Center)
         };
@@ -129,7 +129,7 @@ fn noise_band(p: &mut Painter<'_>, area: Rect, from: f32, to: f32) {
     let label = Rect::new(band.x + margin, band.y + margin, p.rem(14.0), p.rem(1.5));
     p.text(
         label,
-        Align::Left,
+        Align::Start,
         edit::NOISE_SAMPLE,
         tokens::SMALL,
         pal.alerta_texto,

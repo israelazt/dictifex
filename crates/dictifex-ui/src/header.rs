@@ -52,7 +52,7 @@ fn draw_left(p: &mut Painter<'_>, model: &Model) -> Rect {
     logo(p, pad, h / 2);
     p.text(
         Rect::new(name_x, 0, name_w + 4, h),
-        Align::Left,
+        Align::Start,
         app::NAME,
         tokens::APP_NAME,
         pal.texto,
@@ -63,7 +63,7 @@ fn draw_left(p: &mut Painter<'_>, model: &Model) -> Rect {
         x += width;
     }
     let label = Rect::new(project_x, 0, project_w + 4, h);
-    p.text(label, Align::Left, &project, tokens::BODY, pal.texto_sec);
+    p.text(label, Align::Start, &project, tokens::BODY, pal.texto_sec);
     piece
 }
 
@@ -121,7 +121,7 @@ fn draw_right(p: &mut Painter<'_>, model: &Model) -> Rect {
     p.hit(piece, Target::DragWindow);
     p.text(
         Rect::new(format_x, 0, format_w + 4, h),
-        Align::Left,
+        Align::Start,
         &format,
         tokens::SMALL,
         pal.texto_sec,
@@ -142,7 +142,7 @@ fn takes_button(p: &mut Painter<'_>, model: &Model, area: Rect) {
     p.icon(icon_area, icons::PANEL_RIGHT, tokens::ICON, color);
     let text_x = area.x + p.px(tokens::ICON) + p.rem(0.75);
     let label = Rect::new(text_x, area.y, area.right() - text_x, area.h);
-    p.text(label, Align::Left, app::TAKES, tokens::BODY_STRONG, color);
+    p.text(label, Align::Start, app::TAKES, tokens::BODY_STRONG, color);
     let _ = (
         accessible::SHOW_TAKES,
         accessible::HIDE_TAKES,

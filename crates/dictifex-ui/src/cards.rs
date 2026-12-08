@@ -3,7 +3,7 @@
 
 use dictifex_domain::action::Action;
 use dictifex_domain::choices::{CharacterChoice, EchoChoice, NoiseChoice, VolumeChoice};
-use dictifex_domain::draw::{Align, Rect, Rgb};
+use dictifex_domain::draw::{Align, Rect, Rgba};
 use dictifex_domain::model::Model;
 use dictifex_domain::texts::edit;
 use dictifex_domain::timecode;
@@ -50,7 +50,7 @@ pub(crate) fn option_group(
     let group = Rect::new(x, y, total, h);
     for (choice, width) in choices.into_iter().zip(widths) {
         let cell = Rect::new(x, y, width, h);
-        let (bg, fg, style): (Rgb, Rgb, _) = match (choice.selected, choice.enabled) {
+        let (bg, fg, style): (Rgba, Rgba, _) = match (choice.selected, choice.enabled) {
             (true, _) => (ACENTO, TINTA_ACENTO, tokens::BODY_STRONG),
             (false, true) => (pal.panel2, pal.texto, tokens::BODY),
             (false, false) => (pal.panel2, pal.texto_sec, tokens::BODY),
@@ -111,7 +111,7 @@ pub(crate) fn draw_echo(p: &mut Painter<'_>, model: &Model, card: Rect) {
     explanation(p, card, text, pal.texto_sec);
 }
 
-fn noise_explanation(p: &Painter<'_>, model: &Model) -> (String, Rgb) {
+fn noise_explanation(p: &Painter<'_>, model: &Model) -> (String, Rgba) {
     let pal = p.pal();
     if !model.noise_available {
         return (edit::NO_SILENCE.to_string(), pal.alerta_texto);
@@ -193,7 +193,7 @@ fn title_and_options(
         room - group,
         p.rem(tokens::CONTROL_H),
     );
-    p.text(area, Align::Left, title, style, pal.texto);
+    p.text(area, Align::Start, title, style, pal.texto);
     let look = (None, side, (place, place));
     option_group(p, card.right() - pad, top(p, card), look, choices);
 }
@@ -213,7 +213,7 @@ fn top(p: &Painter<'_>, card: Rect) -> i32 {
         }
 }
 
-fn explanation(p: &mut Painter<'_>, card: Rect, text: &str, color: Rgb) {
+fn explanation(p: &mut Painter<'_>, card: Rect, text: &str, color: Rgba) {
     let pad = p.rem(2.0);
     let y =
         top(p, card) + p.rem(tokens::CONTROL_H) + if compact(p, card) { 0 } else { p.rem(0.25) };
@@ -223,5 +223,5 @@ fn explanation(p: &mut Painter<'_>, card: Rect, text: &str, color: Rgb) {
         card.w - 2 * pad,
         card.bottom() - y - p.rem(0.5),
     );
-    p.text(area, Align::Left, text, tokens::SMALL, color);
+    p.text(area, Align::Start, text, tokens::SMALL, color);
 }
