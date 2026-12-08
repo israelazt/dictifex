@@ -23,6 +23,10 @@ hound = "3.5"
 winit = "0.30"
 rustfft = "6"
 ebur128 = "0.1"
+# The shared interface of the Fexarium apps, by its release tag.
+fx-draw = { git = "https://github.com/israelazt/fexarium-kit", tag = "v0.1.0" }
+fx-ui = { git = "https://github.com/israelazt/fexarium-kit", tag = "v0.1.0" }
+fx-win = { git = "https://github.com/israelazt/fexarium-kit", tag = "v0.1.0" }
 
 [profile.release]
 opt-level = 3
