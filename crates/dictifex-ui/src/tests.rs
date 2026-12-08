@@ -7,7 +7,7 @@ use dictifex_domain::modes::Mode;
 use dictifex_domain::peaks::Peaks;
 use dictifex_domain::ports::MicInfo;
 use dictifex_domain::take::TakeStatus;
-use fx_ui::draw::{Draw, DrawList, Font, Measure, Metrics};
+use fx_ui::draw::{Draw, DrawList, Font, Measure, Metrics, Rgba};
 
 use crate::tokens::{DARK, DICTIFEX_DARK};
 use crate::{seek_sample, slider_level, view, Ctx, Target, UiState, View};
@@ -348,4 +348,51 @@ fn a_low_window_scrolls_the_edit_column_and_a_tall_one_does_not() {
     assert!(top.is_some());
     // Scrolling past the end changes nothing more.
     assert_eq!(frame_at(&model, (960, 600), 10_000).hits, end.hits);
+}
+
+/// The colours of the segments the kit's meter lights for a level, read from what it paints.
+fn segments_lit_by_the_kit(dbfs: f32) -> Vec<Rgba> {
+    let theme = fx_ui::tokens::Theme::dark(1.0);
+    let meter = fx_ui::arena::Meter {
+        dbfs,
+        status: "",
+        too_loud: false,
+    };
+    let mut painted = fx_ui::draw::Frame::<Target>::default();
+    meter.draw(&mut painted, &Ruler, &theme, Rect::new(0, 0, 1000, 40));
+    painted
+        .list
+        .items()
+        .filter_map(|d| match d {
+            Draw::Fill { color, .. } if *color != theme.palette.panel2 => Some(*color),
+            _ => None,
+        })
+        .collect()
+}
+
+fn lit_by_the_kit(dbfs: f32) -> usize {
+    segments_lit_by_the_kit(dbfs).len()
+}
+
+#[test]
+fn the_meter_of_the_kit_lights_the_same_segments_as_the_rule_of_the_domain() {
+    use dictifex_domain::meter::{Meter, SEGMENT_DB};
+    for (i, floor) in SEGMENT_DB.into_iter().enumerate() {
+        assert_eq!(lit_by_the_kit(floor - 0.01), i, "just under {floor}");
+        assert_eq!(lit_by_the_kit(floor + 0.01), i + 1, "just over {floor}");
+    }
+    // The level of the recording scene of the snapshots, and a meter that heard nothing.
+    let mut meter = Meter::new();
+    assert_eq!(lit_by_the_kit(meter.level_db(0)), meter.lit(0));
+    meter.feed(-5.0, 1000);
+    assert_eq!(lit_by_the_kit(meter.level_db(1000)), meter.lit(1000));
+}
+
+#[test]
+fn the_zones_of_the_meter_are_the_ones_of_the_design() {
+    let all = segments_lit_by_the_kit(0.0);
+    assert_eq!(all.len(), 24);
+    assert!(all[..18].iter().all(|c| *c == DARK.accent), "mint");
+    assert!(all[18..22].iter().all(|c| *c == DARK.fault), "orange");
+    assert!(all[22..].iter().all(|c| *c == DARK.rec_dot), "red");
 }

@@ -19,23 +19,6 @@ const NEAR_LIMIT_DB: f32 = -12.0;
 /// Above this level the status is too loud.
 const TOO_LOUD_DB: f32 = -3.0;
 
-/// The colour zone of a segment.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum MeterZone {
-    Mint,
-    Orange,
-    Red,
-}
-
-/// The zone of segment `index` (0 to 23).
-pub fn zone(index: usize) -> MeterZone {
-    match index {
-        0..=17 => MeterZone::Mint,
-        18..=21 => MeterZone::Orange,
-        _ => MeterZone::Red,
-    }
-}
-
 /// What the text next to the meter says.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MeterStatus {
@@ -121,18 +104,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_24_thresholds_and_their_zones_are_the_ones_of_the_design() {
+    fn the_24_thresholds_are_the_ones_of_the_design() {
         assert_eq!(SEGMENT_DB.len(), 24);
         assert_eq!(SEGMENT_DB[0], -48.0);
         assert_eq!(SEGMENT_DB[17], -14.0);
         assert_eq!(&SEGMENT_DB[18..], &[-12.0, -9.75, -7.5, -5.25, -3.0, -1.5]);
         assert!(SEGMENT_DB.windows(2).all(|w| w[0] < w[1]));
-        assert_eq!(zone(0), MeterZone::Mint);
-        assert_eq!(zone(17), MeterZone::Mint);
-        assert_eq!(zone(18), MeterZone::Orange);
-        assert_eq!(zone(21), MeterZone::Orange);
-        assert_eq!(zone(22), MeterZone::Red);
-        assert_eq!(zone(23), MeterZone::Red);
     }
 
     #[test]

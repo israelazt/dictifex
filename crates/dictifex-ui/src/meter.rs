@@ -1,8 +1,9 @@
 //! The level card of the record mode: the meter, its status and the input volume slider.
 
-use dictifex_domain::meter::{meter_status, zone, MeterStatus, MeterZone};
+use dictifex_domain::meter::{meter_status, MeterStatus};
 use dictifex_domain::model::Model;
 use dictifex_domain::texts::record;
+use fx_ui::arena::Meter;
 use fx_ui::draw::{Align, Rect};
 
 use crate::focus::{order, FocusKey};
@@ -19,35 +20,24 @@ pub(crate) fn draw(p: &mut Painter<'_>, model: &Model, whole: Rect) {
     let pad = p.rem(2.0);
     let label = Rect::new(card.x + pad, card.y, p.rem(4.0), card.h);
     p.text(label, Align::Start, record::LEVEL, tokens::BODY, pal.text);
-    let status_w = p.rem(tokens::METER_STATUS_W);
-    let segs_x = card.x + pad + p.rem(4.0) + p.rem(1.0);
-    let segs_right = card.right() - pad - status_w - pad;
-    let (gap, seg_h) = (p.rem(0.5), p.rem(tokens::METER_SEG_H));
-    let pitch = (segs_right - segs_x + gap) as f32 / 24.0;
-    let lit = model.meter.lit(model.now_ms);
-    for i in 0..24 {
-        let color = if i < lit {
-            match zone(i) {
-                MeterZone::Mint => pal.accent,
-                MeterZone::Orange => pal.fault,
-                MeterZone::Red => pal.rec,
-            }
-        } else {
-            pal.panel2
-        };
-        let x = segs_x + (i as f32 * pitch).round() as i32;
-        let w = (pitch - gap as f32).round() as i32;
-        p.fill(Rect::new(x, card.y + (card.h - seg_h) / 2, w, seg_h), color);
-    }
+    let rest = Rect::new(
+        label.right() + p.rem(1.0),
+        card.y,
+        card.right() - pad - label.right() - p.rem(1.0),
+        card.h,
+    );
     let status = meter_status(model.meter.recent_max(model.now_ms));
-    let (text, color) = match status {
-        MeterStatus::Correct => (record::LEVEL_OK, pal.text_secondary),
-        MeterStatus::NearLimit => (record::LEVEL_NEAR, pal.text_secondary),
-        MeterStatus::TooLoud => (record::LEVEL_HIGH, pal.warning_text),
+    let kit = Meter {
+        dbfs: model.meter.level_db(model.now_ms),
+        status: match status {
+            MeterStatus::Correct => record::LEVEL_OK,
+            MeterStatus::NearLimit => record::LEVEL_NEAR,
+            MeterStatus::TooLoud => record::LEVEL_HIGH,
+        },
+        too_loud: status == MeterStatus::TooLoud,
     };
-    let area = Rect::new(card.right() - pad - status_w, card.y, status_w, card.h);
-    p.text(area, Align::Start, text, tokens::BODY, color);
-    let _ = tokens::WHITE;
+    let theme = p.theme();
+    kit.draw(&mut p.frame, p.cx.measure, &theme, rest);
 }
 
 /// The second row of the level card: the input volume of the microphone.

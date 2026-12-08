@@ -35,7 +35,6 @@ pub const RULER_H: f32 = 2.0;
 pub const LISTEN_BTN_W: f32 = 9.0;
 pub const MIC_MIN_W: f32 = 16.0;
 pub const METER_STATUS_W: f32 = 12.0;
-pub const METER_SEG_H: f32 = 2.0;
 /// The row of the input volume under the meter.
 pub const LEVEL_ROW_H: f32 = 3.0;
 pub const CARD_H: f32 = 7.0;
