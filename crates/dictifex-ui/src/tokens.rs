@@ -3,7 +3,7 @@
 
 use fx_ui::draw::{Rgba, Weight};
 
-pub use fx_ui::tokens::scale::{ICON, STROKE_FIELD, STROKE_MARK};
+pub use fx_ui::tokens::scale::{STROKE_FIELD, STROKE_MARK};
 pub use fx_ui::tokens::{
     contrast, px, rem, Palette, TextStyle, Theme, ACTION, BODY, BRAND, DARK, DATA, LIGHT, ROW,
     TITLE, WHITE,
@@ -25,7 +25,6 @@ pub const DICTIFEX_LIGHT: DictifexPalette = DictifexPalette {
 };
 
 pub const HEADER_H: f32 = 4.0;
-pub const RIGHT_PIECE_H: f32 = 3.0;
 pub const CONTROL_H: f32 = 3.0;
 pub const FOOT_H: f32 = 6.0;
 pub const PANEL_W: f32 = 22.0;
@@ -40,7 +39,6 @@ pub const CARD_H: f32 = 7.0;
 pub const CARD_COMPACT_H: f32 = 5.5;
 /// The height of the wave that the cards leave before they go compact.
 pub const WAVE_ROOMY_H: f32 = 12.0;
-pub const WINDOW_BTN_W: f32 = 3.5;
 
 /// Body text in the heaviest weight: the active mode, the options and the names of takes.
 pub const BODY_STRONG: TextStyle = BODY.sized(BODY.size_px, Weight::ExtraBold);

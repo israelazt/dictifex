@@ -410,3 +410,49 @@ fn the_keyboard_is_where_the_kit_draws_the_button_that_hides_the_takes() {
         .iter()
         .any(|h| h.area == item.area && h.target == Target::Do(Action::TogglePanel)));
 }
+
+#[test]
+fn the_keyboard_reaches_every_control_of_the_header_where_the_kit_draws_it() {
+    let f = frame(&editing(), &UiState::default());
+    let header: Vec<_> = f
+        .focusables
+        .iter()
+        .filter(|i| i.order <= crate::focus::order::WINDOW)
+        .collect();
+    assert_eq!(header.len(), 6);
+    for item in header {
+        let (x, y) = (item.area.x + item.area.w / 2, item.area.y + item.area.h / 2);
+        assert!(f.is_clickable_at(x, y), "{:?}", item.key);
+    }
+}
+
+#[test]
+fn the_titles_of_the_footer_are_whole_in_a_narrow_window() {
+    let mut recording = with_mic(Some(0.5));
+    recording.panel_open = true;
+    let idle = recording.clone();
+    recording.recording = Some(dictifex_domain::model::RecordingView {
+        number: 1,
+        elapsed_samples: 0,
+        peaks: Peaks::default(),
+    });
+    for (model, titles) in [
+        (editing(), ["ESCUCHAR", "EXPORTAR"]),
+        (idle, ["PROBAR NIVEL", "GRABAR"]),
+        (recording, ["DESCARTAR", "DETENER"]),
+    ] {
+        let f = frame_at(&model, (960, 600), 0);
+        for (title, size) in titles.into_iter().zip([32, 48]) {
+            let room = f
+                .list
+                .items()
+                .find_map(|d| match d {
+                    Draw::Text { area, span, .. } if f.list.str(*span) == title => Some(area.w),
+                    _ => None,
+                })
+                .unwrap_or_default();
+            let needed = title.chars().count() as i32 * size / 2;
+            assert!(room >= needed, "{title}: {room} of {needed}");
+        }
+    }
+}

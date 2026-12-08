@@ -50,7 +50,11 @@ fn own_icons() -> Vec<u32> {
 #[test]
 fn every_icon_drawn_is_in_the_cut_font() {
     let own = own_icons();
-    assert!(own.len() >= 14, "the icons of the interface were not read");
+    let declared = OWN.matches("pub const ").count();
+    assert!(
+        declared > 0 && own.len() == declared,
+        "the icons of the interface were not read"
+    );
     let kit = fx_assets::KIT_ICONS.iter().map(|&(_, c)| u32::from(c));
     let missing: Vec<String> = own
         .into_iter()

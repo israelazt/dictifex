@@ -190,11 +190,6 @@ impl<'a> Painter<'a> {
         style
     }
 
-    pub fn icon(&mut self, area: Rect, glyph: char, logical_px: f32, color: Rgba) {
-        let size = tokens::px(logical_px, self.cx.scale) as u16;
-        self.frame.list.icon(area, glyph, size, color);
-    }
-
     pub fn hit(&mut self, area: Rect, target: Target) {
         self.frame.hit(area, target);
     }

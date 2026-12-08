@@ -10,7 +10,6 @@ pub mod app {
     pub const NAME: &str = "Dictifex";
     pub const MODE_RECORD: &str = "Grabar";
     pub const MODE_EDIT: &str = "Editar";
-    pub const TAKES: &str = "Tomas";
     pub const TAKES_UPPER: &str = "TOMAS";
     pub const NO_MIC: &str = "Sin micrófono";
     pub const MICROPHONE: &str = "Micrófono";
@@ -21,6 +20,11 @@ pub mod app {
 
     pub fn format(khz: u32, bits: u32) -> String {
         format!("{khz} kHz, {bits} bits, mono")
+    }
+
+    /// What the header says of the project and of how it records.
+    pub fn status(project_name: &str, khz: u32, bits: u32) -> String {
+        format!("{} · {}", project(project_name), format(khz, bits))
     }
 }
 

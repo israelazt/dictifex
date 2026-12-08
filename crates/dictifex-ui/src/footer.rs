@@ -31,32 +31,48 @@ struct Button {
 }
 
 pub(crate) fn draw(p: &mut Painter<'_>, model: &Model) {
-    let foot = content(model);
+    let mut foot = content(model);
     let width = if model.panel_open {
         p.cx.size.0 - p.rem(tokens::PANEL_W)
     } else {
         p.cx.size.0
     };
     let (y, h, gap) = (foot_top(p), p.rem(tokens::FOOT_H), p.rem(0.5));
-    // 23rem, 18rem and the rest; narrower, they share the width in the same proportions.
-    let wide = width >= p.rem(53.0);
-    let summary_w = if wide {
-        p.rem(23.0)
-    } else {
-        (width as f32 * 0.29) as i32
-    };
-    let secondary_w = if wide {
-        p.rem(18.0)
-    } else {
-        (width as f32 * 0.32) as i32
-    };
+    let (summary_w, secondary_w) = places(p, &mut foot, width);
     let primary_w = width - summary_w - secondary_w - 2 * gap;
     let summary = Rect::new(0, y, summary_w, h);
     let secondary = Rect::new(summary_w + gap, y, secondary_w, h);
     let primary = Rect::new(secondary.right() + gap, y, primary_w, h);
     draw_summary(p, summary, &foot, model);
     draw_secondary(p, secondary, &foot.secondary);
-    draw_primary(p, primary, &foot.primary, model);
+    draw_primary(p, primary, &foot.primary);
+}
+
+/// The widths of the summary and of the secondary button; the primary one has the rest. When a
+/// title would not fit next to its icon (the kit cuts it), the buttons lose their icons and the
+/// summary gives them the width they need.
+fn places(p: &Painter<'_>, foot: &mut Foot, width: i32) -> (i32, i32) {
+    let gaps = 2 * p.rem(0.5);
+    // 23rem, 18rem and the rest; narrower, they share the width in the same proportions.
+    let (summary, secondary) = if width >= p.rem(53.0) {
+        (p.rem(23.0), p.rem(18.0))
+    } else {
+        ((width as f32 * 0.29) as i32, (width as f32 * 0.32) as i32)
+    };
+    // The padding of the kit's buttons, and what its large icon takes with its space.
+    let (pad, icon) = (p.rem(4.0), p.rem(3.0));
+    let words = |button: &Button, style| {
+        p.width(button.title, style)
+            .max(p.width(&button.hint, tokens::DATA))
+    };
+    let second = words(&foot.secondary, tokens::TITLE) + pad;
+    let first = words(&foot.primary, tokens::ACTION) + pad;
+    if secondary >= second + icon && width - summary - secondary - gaps >= first + icon {
+        return (summary, secondary);
+    }
+    foot.secondary.icon = ActionIcon::None;
+    foot.primary.icon = ActionIcon::None;
+    ((width - second - first - gaps).min(summary), second)
 }
 
 fn content(model: &Model) -> Foot {
@@ -135,7 +151,9 @@ fn edit_foot(model: &Model) -> Foot {
 fn draw_summary(p: &mut Painter<'_>, area: Rect, foot: &Foot, model: &Model) {
     let pal = p.pal();
     p.fill(area, pal.panel);
-    let pad = if area.w < p.rem(16.0) {
+    let pad = if area.w < p.rem(11.0) {
+        p.rem(0.5)
+    } else if area.w < p.rem(16.0) {
         p.rem(1.0)
     } else {
         p.rem(2.0)
@@ -193,13 +211,13 @@ fn draw_secondary(p: &mut Painter<'_>, area: Rect, button: &Button) {
     kit.draw(&mut p.frame, p.cx.measure, &theme, area, state);
 }
 
-fn draw_primary(p: &mut Painter<'_>, area: Rect, button: &Button, model: &Model) {
+fn draw_primary(p: &mut Painter<'_>, area: Rect, button: &Button) {
     let state = footer_state(p, area, button);
     let kit = PrimaryAction {
         title: button.title,
         hint: Some(&button.hint),
         icon: button.icon,
-        recording: button.icon == ActionIcon::Record && model.recording.is_some(),
+        recording: button.action == Some(Action::StopRecording),
         target: target(button),
     };
     let theme = p.theme();
