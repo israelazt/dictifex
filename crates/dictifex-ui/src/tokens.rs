@@ -6,7 +6,7 @@ use fx_ui::draw::{Rgba, Weight};
 pub use fx_ui::tokens::scale::{ICON, ICON_LARGE, STROKE_FIELD, STROKE_MARK};
 pub use fx_ui::tokens::{
     contrast, px, rem, Palette, TextStyle, Theme, ACTION, BODY, BRAND, DARK, DATA, LIGHT, ROW,
-    TITLE, TOAST, WHITE,
+    TITLE, WHITE,
 };
 
 /// The colours only Dictifex has.
@@ -38,7 +38,6 @@ pub const METER_STATUS_W: f32 = 12.0;
 pub const METER_SEG_H: f32 = 2.0;
 /// The row of the input volume under the meter.
 pub const LEVEL_ROW_H: f32 = 3.0;
-pub const TOAST_TOP: f32 = 6.0;
 pub const CARD_H: f32 = 7.0;
 /// The height of a card when the window is low.
 pub const CARD_COMPACT_H: f32 = 5.5;
