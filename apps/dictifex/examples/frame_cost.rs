@@ -19,6 +19,7 @@ fn main() {
         size: (2880, 1620),
         scale: 2.0,
         palette: &tokens::DARK,
+        own: &tokens::DICTIFEX_DARK,
         measure: &fonts,
         ui: &ui,
     };

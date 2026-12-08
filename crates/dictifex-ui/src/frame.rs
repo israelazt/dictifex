@@ -5,7 +5,7 @@ use dictifex_domain::draw::{Align, DrawList, Measure, Rect, Rgba, TextRun};
 use dictifex_domain::model::Model;
 
 use crate::focus::{draw_ring, FocusKey, Focusable};
-use crate::tokens::{self, Palette, TextStyle};
+use crate::tokens::{self, DictifexPalette, Palette, TextStyle};
 
 /// The buttons of the window, which only the window can do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -64,6 +64,7 @@ pub struct Ctx<'a> {
     pub size: (i32, i32),
     pub scale: f32,
     pub palette: &'a Palette,
+    pub own: &'a DictifexPalette,
     pub measure: &'a dyn Measure,
     pub ui: &'a UiState,
 }
@@ -137,6 +138,10 @@ impl<'a> Painter<'a> {
         self.cx.palette
     }
 
+    pub fn own(&self) -> &'a DictifexPalette {
+        self.cx.own
+    }
+
     pub fn rem(&self, amount: f32) -> i32 {
         tokens::rem(amount, self.cx.scale)
     }
@@ -154,25 +159,31 @@ impl<'a> Painter<'a> {
     }
 
     pub fn text(&mut self, area: Rect, align: Align, text: &str, style: TextStyle, color: Rgba) {
-        let font = style.font(self.cx.scale);
         let run = TextRun {
             align,
-            ..TextRun::new(font, color)
+            ..TextRun::new(style.font(self.cx.scale), color)
         };
-        self.list.text(area, &style.apply(text), run);
+        if style.upper {
+            self.list.text_upper(area, text, run);
+        } else {
+            self.list.text(area, text, run);
+        }
     }
 
     pub fn width(&self, text: &str, style: TextStyle) -> i32 {
-        self.cx
-            .measure
-            .width(&style.apply(text), style.font(self.cx.scale))
+        let font = style.font(self.cx.scale);
+        if style.upper {
+            self.cx.measure.width(&text.to_uppercase(), font)
+        } else {
+            self.cx.measure.width(text, font)
+        }
     }
 
     /// The biggest style, from `style` down the scale, with which `text` fits in `width`.
     pub fn fit(&self, text: &str, style: TextStyle, width: i32) -> TextStyle {
         let mut style = style;
         while self.width(text, style) > width {
-            match style.smaller() {
+            match tokens::smaller(style) {
                 Some(next) => style = next,
                 None => break,
             }
@@ -206,7 +217,7 @@ impl<'a> Painter<'a> {
 
     /// A rectangle with a 2 px outline inside it (V5), drawn with four fills.
     pub fn outline(&mut self, area: Rect, color: Rgba) {
-        let t = self.px(tokens::STROKE_LINE);
+        let t = self.px(tokens::STROKE_FIELD);
         self.fill(Rect::new(area.x, area.y, area.w, t), color);
         self.fill(Rect::new(area.x, area.bottom() - t, area.w, t), color);
         self.fill(Rect::new(area.x, area.y, t, area.h), color);
@@ -218,7 +229,7 @@ impl<'a> Painter<'a> {
 pub fn view(model: &Model, cx: &Ctx<'_>) -> Frame {
     let mut p = Painter::new(cx);
     let (w, h) = cx.size;
-    p.fill(Rect::new(0, 0, w, h), cx.palette.fondo);
+    p.fill(Rect::new(0, 0, w, h), cx.palette.background);
     let header_h = p.rem(tokens::HEADER_H);
     p.hit(Rect::new(0, 0, w, header_h), Target::DragWindow);
     crate::stage::draw(&mut p, model);

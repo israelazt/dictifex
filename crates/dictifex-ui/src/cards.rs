@@ -10,7 +10,7 @@ use dictifex_domain::timecode;
 
 use crate::focus::{order, FocusKey};
 use crate::frame::Painter;
-use crate::tokens::{self, ACENTO, TINTA_ACENTO};
+use crate::tokens::{self};
 
 /// One option of a group.
 pub(crate) struct Choice {
@@ -51,12 +51,12 @@ pub(crate) fn option_group(
     for (choice, width) in choices.into_iter().zip(widths) {
         let cell = Rect::new(x, y, width, h);
         let (bg, fg, style): (Rgba, Rgba, _) = match (choice.selected, choice.enabled) {
-            (true, _) => (ACENTO, TINTA_ACENTO, tokens::BODY_STRONG),
-            (false, true) => (pal.panel2, pal.texto, tokens::BODY),
-            (false, false) => (pal.panel2, pal.texto_sec, tokens::BODY),
+            (true, _) => (pal.accent, pal.on_accent, tokens::BODY_STRONG),
+            (false, true) => (pal.panel2, pal.text, tokens::BODY),
+            (false, false) => (pal.panel2, pal.text_secondary, tokens::BODY),
         };
         let bg = if !choice.selected && choice.enabled && p.hovered(cell) {
-            pal.panel2.mix(pal.texto, 0.9)
+            pal.panel2.mix(pal.text, 0.9)
         } else {
             bg
         };
@@ -108,16 +108,16 @@ pub(crate) fn draw_echo(p: &mut Painter<'_>, model: &Model, card: Rect) {
     } else {
         edit::ECHO_OFF_EXPLAINED
     };
-    explanation(p, card, text, pal.texto_sec);
+    explanation(p, card, text, pal.text_secondary);
 }
 
 fn noise_explanation(p: &Painter<'_>, model: &Model) -> (String, Rgba) {
     let pal = p.pal();
     if !model.noise_available {
-        return (edit::NO_SILENCE.to_string(), pal.alerta_texto);
+        return (edit::NO_SILENCE.to_string(), pal.warning_text);
     }
     if model.noise == NoiseChoice::No {
-        return (edit::NOISE_OFF_EXPLAINED.to_string(), pal.texto_sec);
+        return (edit::NOISE_OFF_EXPLAINED.to_string(), pal.text_secondary);
     }
     // What was done, in numbers, once there is a result (and not while it is recalculated).
     let distance = model
@@ -127,13 +127,13 @@ fn noise_explanation(p: &Painter<'_>, model: &Model) -> (String, Rgba) {
         .filter(|_| model.processing.is_none());
     if let Some(distance) = distance {
         let text = edit::noise_distance(distance.after_db, distance.before_db);
-        return (text, pal.texto_sec);
+        return (text, pal.text_secondary);
     }
     let rate = model.open.as_ref().map_or(48_000, |open| open.rate);
     let interval = model.noise_range.map_or_else(String::new, |range| {
         timecode::interval(range.start as u64, range.end as u64, rate)
     });
-    (edit::noise_explained(&interval), pal.texto_sec)
+    (edit::noise_explained(&interval), pal.text_secondary)
 }
 
 pub(crate) fn draw_character(p: &mut Painter<'_>, model: &Model, card: Rect) {
@@ -149,7 +149,7 @@ pub(crate) fn draw_character(p: &mut Painter<'_>, model: &Model, card: Rect) {
         })
         .collect();
     title_and_options(p, card, edit::CHARACTER, order::CHARACTER, choices);
-    explanation(p, card, model.character.explanation(), pal.texto_sec);
+    explanation(p, card, model.character.explanation(), pal.text_secondary);
 }
 
 pub(crate) fn draw_volume(p: &mut Painter<'_>, model: &Model, card: Rect) {
@@ -165,7 +165,7 @@ pub(crate) fn draw_volume(p: &mut Painter<'_>, model: &Model, card: Rect) {
         })
         .collect();
     title_and_options(p, card, edit::VOLUME, order::VOLUME, choices);
-    explanation(p, card, model.volume.explanation(), pal.texto_sec);
+    explanation(p, card, model.volume.explanation(), pal.text_secondary);
 }
 
 /// The heading and the options of a card, side by side; if they do not fit, the options lose
@@ -180,20 +180,20 @@ fn title_and_options(
     let pal = p.pal();
     let pad = p.rem(2.0);
     let room = card.w - 2 * pad - p.rem(1.0);
-    let side = if p.width(title, tokens::HEADING) + group_width(p, 2.0, &choices) <= room {
+    let side = if p.width(title, tokens::TITLE) + group_width(p, 2.0, &choices) <= room {
         2.0
     } else {
         1.0
     };
     let group = group_width(p, side, &choices);
-    let style = p.fit(title, tokens::HEADING, room - group);
+    let style = p.fit(title, tokens::TITLE, room - group);
     let area = Rect::new(
         card.x + pad,
         top(p, card),
         room - group,
         p.rem(tokens::CONTROL_H),
     );
-    p.text(area, Align::Start, title, style, pal.texto);
+    p.text(area, Align::Start, title, style, pal.text);
     let look = (None, side, (place, place));
     option_group(p, card.right() - pad, top(p, card), look, choices);
 }
@@ -223,5 +223,5 @@ fn explanation(p: &mut Painter<'_>, card: Rect, text: &str, color: Rgba) {
         card.w - 2 * pad,
         card.bottom() - y - p.rem(0.5),
     );
-    p.text(area, Align::Start, text, tokens::SMALL, color);
+    p.text(area, Align::Start, text, tokens::DATA, color);
 }

@@ -10,7 +10,7 @@ use dictifex_domain::texts::{accessible, app};
 use crate::focus::{order, FocusKey};
 use crate::frame::{Painter, Target, WindowButton};
 use crate::icons;
-use crate::tokens::{self, ACENTO};
+use crate::tokens::{self};
 
 pub(crate) fn draw(p: &mut Painter<'_>, model: &Model) {
     let left = draw_left(p, model);
@@ -24,14 +24,14 @@ fn logo(p: &mut Painter<'_>, x: i32, center_y: i32) {
         let (bw, gap) = (p.px(5.0), p.px(4.0));
         let h = p.px(height);
         let bx = x + i as i32 * (bw + gap);
-        p.fill(Rect::new(bx, center_y - h / 2, bw, h), ACENTO);
+        p.fill(Rect::new(bx, center_y - h / 2, bw, h), p.pal().accent);
     }
 }
 
 fn draw_left(p: &mut Painter<'_>, model: &Model) -> Rect {
     let pal = p.pal();
     let (h, pad) = (p.rem(tokens::HEADER_H), p.rem(2.0));
-    let name_w = p.width(app::NAME, tokens::APP_NAME);
+    let name_w = p.width(app::NAME, tokens::BRAND);
     let tabs = [
         (app::MODE_RECORD, Mode::Grabar),
         (app::MODE_EDIT, Mode::Editar),
@@ -54,8 +54,8 @@ fn draw_left(p: &mut Painter<'_>, model: &Model) -> Rect {
         Rect::new(name_x, 0, name_w + 4, h),
         Align::Start,
         app::NAME,
-        tokens::APP_NAME,
-        pal.texto,
+        tokens::BRAND,
+        pal.text,
     );
     let mut x = tabs_x;
     for ((label, mode), width) in tabs.into_iter().zip(tab_widths) {
@@ -63,7 +63,13 @@ fn draw_left(p: &mut Painter<'_>, model: &Model) -> Rect {
         x += width;
     }
     let label = Rect::new(project_x, 0, project_w + 4, h);
-    p.text(label, Align::Start, &project, tokens::BODY, pal.texto_sec);
+    p.text(
+        label,
+        Align::Start,
+        &project,
+        tokens::BODY,
+        pal.text_secondary,
+    );
     piece
 }
 
@@ -73,21 +79,21 @@ fn mode_tab(p: &mut Painter<'_>, model: &Model, area: Rect, label: &str, mode: M
     // Editing is off while a take is being recorded.
     let disabled = mode == Mode::Editar && model.recording.is_some();
     let (style, color) = match (active, disabled) {
-        (true, _) => (tokens::BODY_STRONG, pal.texto),
-        (false, true) => (tokens::BODY, pal.onda_apagada),
-        (false, false) => (tokens::BODY, pal.texto_sec),
+        (true, _) => (tokens::BODY_STRONG, pal.text),
+        (false, true) => (tokens::BODY, p.own().wave_off),
+        (false, false) => (tokens::BODY, pal.text_secondary),
     };
     let color = if !active && !disabled && p.hovered(area) {
-        pal.texto
+        pal.text
     } else {
         color
     };
     p.text(area, Align::Center, label, style, color);
     if active {
-        let bar = p.px(tokens::STROKE_BAR);
+        let bar = p.px(tokens::STROKE_MARK);
         p.fill(
             Rect::new(area.x, area.bottom() - bar, area.w, bar),
-            pal.acento_texto,
+            pal.accent_text,
         );
     }
     if !active && !disabled {
@@ -95,7 +101,7 @@ fn mode_tab(p: &mut Painter<'_>, model: &Model, area: Rect, label: &str, mode: M
     }
     if !disabled {
         let key = FocusKey::Do(Action::SetMode(mode));
-        p.focusable(key, area, (order::MODES, 0), pal.texto);
+        p.focusable(key, area, (order::MODES, 0), pal.text);
     }
 }
 
@@ -114,7 +120,7 @@ fn draw_right(p: &mut Painter<'_>, model: &Model) -> Rect {
     let takes_btn_w = icon_w + p.rem(0.75) + takes_w + p.rem(1.5);
     let takes_x = buttons_x - takes_btn_w - p.rem(0.5);
     let format = app::format(48, 24);
-    let format_w = p.width(&format, tokens::SMALL);
+    let format_w = p.width(&format, tokens::DATA);
     let format_x = takes_x - format_w - p.rem(1.5);
     let piece = Rect::new(format_x - pad, 0, w - format_x + pad, h);
     p.fill(piece, pal.panel);
@@ -123,8 +129,8 @@ fn draw_right(p: &mut Painter<'_>, model: &Model) -> Rect {
         Rect::new(format_x, 0, format_w + 4, h),
         Align::Start,
         &format,
-        tokens::SMALL,
-        pal.texto_sec,
+        tokens::DATA,
+        pal.text_secondary,
     );
     takes_button(p, model, Rect::new(takes_x, 0, takes_btn_w, h));
     window_buttons(p, Rect::new(buttons_x, 0, 3 * btn_w, h));
@@ -134,9 +140,9 @@ fn draw_right(p: &mut Painter<'_>, model: &Model) -> Rect {
 fn takes_button(p: &mut Painter<'_>, model: &Model, area: Rect) {
     let pal = p.pal();
     let color = if p.hovered(area) {
-        pal.texto.mix(pal.panel, 0.75)
+        pal.text.mix(pal.panel, 0.75)
     } else {
-        pal.texto
+        pal.text
     };
     let icon_area = Rect::new(area.x, area.y, p.px(tokens::ICON), area.h);
     p.icon(icon_area, icons::PANEL_RIGHT, tokens::ICON, color);
@@ -150,7 +156,7 @@ fn takes_button(p: &mut Painter<'_>, model: &Model, area: Rect) {
     );
     p.act(area, Action::TogglePanel);
     let key = FocusKey::Do(Action::TogglePanel);
-    p.focusable(key, area, (order::TAKES, 0), pal.texto);
+    p.focusable(key, area, (order::TAKES, 0), pal.text);
 }
 
 fn window_buttons(p: &mut Painter<'_>, area: Rect) {
@@ -169,17 +175,12 @@ fn window_buttons(p: &mut Painter<'_>, area: Rect) {
     for (i, (glyph, button)) in items.into_iter().enumerate() {
         let cell = Rect::new(area.x + i as i32 * w, area.y, w, area.h);
         let color = if p.hovered(cell) {
-            pal.texto.mix(pal.panel, 0.75)
+            pal.text.mix(pal.panel, 0.75)
         } else {
-            pal.texto
+            pal.text
         };
         p.icon(cell, glyph, tokens::ICON, color);
         p.hit(cell, Target::Window(button));
-        p.focusable(
-            FocusKey::Window(button),
-            cell,
-            (order::WINDOW, 0),
-            pal.texto,
-        );
+        p.focusable(FocusKey::Window(button), cell, (order::WINDOW, 0), pal.text);
     }
 }

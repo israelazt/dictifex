@@ -1,80 +1,31 @@
-//! The only place with a colour, a measure or a size of letter (V1): the palettes, the scale and
-//! the text styles.
+//! The only place with a colour, a measure or a size of letter (V1). The palettes, the scale and
+//! the text styles are the ones of Fexarium Kit; here is only what is Dictifex's own.
 
-use dictifex_domain::draw::{Font, Rgba, Weight};
+use fx_ui::draw::{Rgba, Weight};
 
-/// One field per token. All colours are opaque (V2).
+pub use fx_ui::tokens::scale::{ICON, ICON_LARGE, STROKE_FIELD, STROKE_MARK};
+pub use fx_ui::tokens::{
+    contrast, px, rem, Palette, TextStyle, Theme, ACTION, BODY, BRAND, DARK, DATA, LIGHT, ROW,
+    TITLE, TOAST, WHITE,
+};
+
+/// The colours only Dictifex has.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Palette {
-    pub fondo: Rgba,
-    pub panel: Rgba,
-    pub panel2: Rgba,
-    pub banda: Rgba,
-    pub texto: Rgba,
-    pub texto_sec: Rgba,
-    pub acento_texto: Rgba,
-    pub borde: Rgba,
-    pub alerta_texto: Rgba,
-    pub onda_apagada: Rgba,
+pub struct DictifexPalette {
+    /// The wave that is not being listened to, and a mode that cannot be chosen.
+    pub wave_off: Rgba,
 }
 
-const fn hex(value: u32) -> Rgba {
-    Rgba::hex(value)
-}
-
-pub const DARK: Palette = Palette {
-    fondo: hex(0x0A121A),
-    panel: hex(0x142230),
-    panel2: hex(0x22364A),
-    banda: hex(0x3A2C1A),
-    texto: hex(0xF2F8FB),
-    texto_sec: hex(0xA3B4C0),
-    acento_texto: hex(0x00E5A8),
-    borde: hex(0x7C90A0),
-    alerta_texto: hex(0xFFB45C),
-    onda_apagada: hex(0x5E7385),
+pub const DICTIFEX_DARK: DictifexPalette = DictifexPalette {
+    wave_off: Rgba::hex(0x5E7385),
 };
 
-pub const LIGHT: Palette = Palette {
-    fondo: hex(0xD5E0E6),
-    panel: hex(0xFFFFFF),
-    panel2: hex(0xE6EDF1),
-    banda: hex(0xFFE8CC),
-    texto: hex(0x0D1A24),
-    texto_sec: hex(0x465663),
-    acento_texto: hex(0x00583F),
-    borde: hex(0x5C6E7B),
-    alerta_texto: hex(0x8A3B00),
-    onda_apagada: hex(0x8FA2AF),
+pub const DICTIFEX_LIGHT: DictifexPalette = DictifexPalette {
+    wave_off: Rgba::hex(0x8FA2AF),
 };
 
-/// The colours that are the same in both themes.
-pub const ACENTO: Rgba = hex(0x00E5A8);
-pub const TINTA_ACENTO: Rgba = hex(0x04231A);
-pub const GRABAR: Rgba = hex(0xC9302A);
-pub const ONDA_GRABANDO: Rgba = hex(0xF0473C);
-pub const MEDIDOR_MEDIO: Rgba = hex(0xFFB45C);
-pub const BLANCO: Rgba = hex(0xFFFFFF);
-
-/// Logical pixels in a rem.
-pub const REM_PX: f32 = 16.0;
-
-/// Rem to physical pixels for a screen scale.
-pub fn rem(amount: f32, scale: f32) -> i32 {
-    (amount * REM_PX * scale).round() as i32
-}
-
-/// Logical pixels to physical.
-pub fn px(amount: f32, scale: f32) -> i32 {
-    (amount * scale).round().max(1.0) as i32
-}
-
-pub const STROKE_BAR: f32 = 4.0;
-pub const STROKE_LINE: f32 = 2.0;
 /// How far inside a control the focus ring is drawn.
 pub const FOCUS_INSET: f32 = 6.0;
-pub const ICON: f32 = 24.0;
-pub const ICON_FOOT: f32 = 32.0;
 
 pub const HEADER_H: f32 = 4.0;
 pub const RIGHT_PIECE_H: f32 = 3.0;
@@ -99,75 +50,16 @@ pub const WAVE_ROOMY_H: f32 = 12.0;
 pub const ROW_H: f32 = 5.25;
 pub const WINDOW_BTN_W: f32 = 3.5;
 
-/// A text style: size in rem and weight.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct TextStyle {
-    pub size_rem: f32,
-    pub weight: Weight,
-    pub upper: bool,
-}
+/// Body text in the heaviest weight: the active mode, the options and the names of takes.
+pub const BODY_STRONG: TextStyle = BODY.sized(BODY.size_px, Weight::ExtraBold);
+/// The summary of the footer.
+pub const SUMMARY: TextStyle = ROW.sized(ROW.size_px, Weight::ExtraBold);
 
-impl TextStyle {
-    pub fn font(self, scale: f32) -> Font {
-        Font::ui(rem(self.size_rem, scale).max(1) as u16, self.weight)
-    }
-
-    /// The next size down of the scale, for text that does not fit; `None` at the smallest.
-    pub fn smaller(self) -> Option<Self> {
-        const SIZES: [f32; 5] = [3.0, 2.0, 1.5, 1.25, 1.0];
-        let next = SIZES.iter().position(|s| *s <= self.size_rem + 0.001)? + 1;
-        SIZES.get(next).map(|size_rem| Self {
-            size_rem: *size_rem,
-            ..self
-        })
-    }
-
-    /// The text as the style writes it.
-    pub fn apply(self, text: &str) -> String {
-        if self.upper {
-            text.to_uppercase()
-        } else {
-            text.to_string()
-        }
-    }
-}
-
-const fn style(size_rem: f32, weight: Weight, upper: bool) -> TextStyle {
-    TextStyle {
-        size_rem,
-        weight,
-        upper,
-    }
-}
-
-pub const TITLE: TextStyle = style(3.0, Weight::ExtraBold, true);
-pub const FOOT_PRIMARY: TextStyle = style(3.0, Weight::ExtraBold, true);
-pub const HEADING: TextStyle = style(2.0, Weight::ExtraBold, true);
-pub const TOAST: TextStyle = style(2.0, Weight::ExtraBold, false);
-pub const SUMMARY: TextStyle = style(1.5, Weight::ExtraBold, false);
-pub const APP_NAME: TextStyle = style(1.5, Weight::ExtraBold, true);
-pub const BODY: TextStyle = style(1.25, Weight::SemiBold, false);
-pub const BODY_STRONG: TextStyle = style(1.25, Weight::ExtraBold, false);
-pub const SMALL: TextStyle = style(1.0, Weight::SemiBold, false);
-
-/// The relative luminance of a colour (WCAG).
-pub fn luminance(color: Rgba) -> f64 {
-    let channel = |c: u8| {
-        let s = f64::from(c) / 255.0;
-        if s <= 0.03928 {
-            s / 12.92
-        } else {
-            ((s + 0.055) / 1.055).powf(2.4)
-        }
-    };
-    0.2126 * channel(color.r) + 0.7152 * channel(color.g) + 0.0722 * channel(color.b)
-}
-
-/// The WCAG contrast ratio of two colours.
-pub fn contrast(a: Rgba, b: Rgba) -> f64 {
-    let (la, lb) = (luminance(a), luminance(b));
-    let (hi, lo) = if la > lb { (la, lb) } else { (lb, la) };
-    (hi + 0.05) / (lo + 0.05)
+/// The next size down of the scale, for text that does not fit; `None` at the smallest.
+pub fn smaller(style: TextStyle) -> Option<TextStyle> {
+    const SIZES: [u16; 5] = [48, 32, 24, 20, 16];
+    let next = SIZES.iter().position(|size| *size <= style.size_px)? + 1;
+    SIZES.get(next).map(|&size| style.sized(size, style.weight))
 }
 
 #[cfg(test)]
@@ -176,18 +68,18 @@ mod tests {
 
     fn pairs(p: &Palette) -> Vec<(&'static str, Rgba, Rgba)> {
         vec![
-            ("texto/fondo", p.texto, p.fondo),
-            ("texto/panel", p.texto, p.panel),
-            ("texto/panel2", p.texto, p.panel2),
-            ("texto_sec/fondo", p.texto_sec, p.fondo),
-            ("texto_sec/panel", p.texto_sec, p.panel),
-            ("texto_sec/panel2", p.texto_sec, p.panel2),
-            ("acento_texto/panel", p.acento_texto, p.panel),
-            ("alerta_texto/panel", p.alerta_texto, p.panel),
-            ("alerta_texto/banda", p.alerta_texto, p.banda),
-            ("tinta/acento", TINTA_ACENTO, ACENTO),
-            ("blanco/grabar", BLANCO, GRABAR),
-            ("panel/texto", p.panel, p.texto),
+            ("text/background", p.text, p.background),
+            ("text/panel", p.text, p.panel),
+            ("text/panel2", p.text, p.panel2),
+            ("text_secondary/background", p.text_secondary, p.background),
+            ("text_secondary/panel", p.text_secondary, p.panel),
+            ("text_secondary/panel2", p.text_secondary, p.panel2),
+            ("accent_text/panel", p.accent_text, p.panel),
+            ("warning_text/panel", p.warning_text, p.panel),
+            ("warning_text/band", p.warning_text, p.band),
+            ("on_accent/accent", p.on_accent, p.accent),
+            ("white/rec", WHITE, p.rec),
+            ("panel/text", p.panel, p.text),
         ]
     }
 
@@ -203,8 +95,8 @@ mod tests {
 
     #[test]
     fn the_dark_palette_is_the_one_of_the_design() {
-        assert_eq!(DARK.fondo, Rgba::hex(0x0A121A));
-        assert_eq!(ACENTO, Rgba::hex(0x00E5A8));
+        assert_eq!(DARK.background, Rgba::hex(0x0A121A));
+        assert_eq!(DARK.accent, Rgba::hex(0x00E5A8));
     }
 
     #[test]
@@ -215,8 +107,16 @@ mod tests {
     }
 
     #[test]
-    fn upper_case_styles_write_in_capitals() {
-        assert_eq!(TITLE.apply("Toma 3"), "TOMA 3");
-        assert_eq!(BODY.apply("Toma 3"), "Toma 3");
+    fn a_text_that_does_not_fit_goes_down_the_scale_until_the_smallest() {
+        assert_eq!(smaller(ACTION).map(|s| s.size_px), Some(32));
+        assert_eq!(smaller(SUMMARY).map(|s| s.size_px), Some(20));
+        assert_eq!(smaller(DATA), None);
+    }
+
+    #[test]
+    fn tokens_are_the_only_source() {
+        let sources = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let loose = fx_ui::tokens::guard::only_tokens_in(&sources, &["tokens.rs"]);
+        assert!(loose.is_empty(), "a colour outside tokens.rs: {loose:?}");
     }
 }

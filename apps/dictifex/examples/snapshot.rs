@@ -34,7 +34,11 @@ fn main() {
         eprintln!("unknown scene {scene}: grabar, grabando, editar, editar-sin-silencio");
         std::process::exit(2);
     };
-    let palette = if light { &tokens::LIGHT } else { &tokens::DARK };
+    let (palette, own) = if light {
+        (&tokens::LIGHT, &tokens::DICTIFEX_LIGHT)
+    } else {
+        (&tokens::DARK, &tokens::DICTIFEX_DARK)
+    };
     // `--scroll max` shows the bottom of a column that does not fit (V7).
     let scroll = after("--scroll").map_or(0, |s| s.parse().unwrap_or(i32::MAX));
     let ui = UiState {
@@ -45,6 +49,7 @@ fn main() {
         size: (pw, ph),
         scale,
         palette,
+        own,
         measure: &fonts,
         ui: &ui,
     };

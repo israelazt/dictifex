@@ -9,7 +9,7 @@ use dictifex_domain::timecode;
 use crate::focus::{order, FocusKey};
 use crate::frame::Painter;
 use crate::icons;
-use crate::tokens::{self, BLANCO, GRABAR};
+use crate::tokens::{self};
 
 pub(crate) fn draw(p: &mut Painter<'_>, model: &Model) {
     if !model.panel_open {
@@ -25,8 +25,8 @@ pub(crate) fn draw(p: &mut Painter<'_>, model: &Model) {
         heading,
         Align::Start,
         app::TAKES_UPPER,
-        tokens::HEADING,
-        pal.texto,
+        tokens::TITLE,
+        pal.text,
     );
     let close = Rect::new(
         area.right() - pad - p.px(tokens::ICON),
@@ -35,14 +35,14 @@ pub(crate) fn draw(p: &mut Painter<'_>, model: &Model) {
         heading.h,
     );
     let color = if p.hovered(close) {
-        pal.texto.mix(pal.panel, 0.75)
+        pal.text.mix(pal.panel, 0.75)
     } else {
-        pal.texto
+        pal.text
     };
     p.icon(close, icons::CHEVRONS_RIGHT, tokens::ICON, color);
     p.act(close, Action::TogglePanel);
     let key = FocusKey::ClosePanel;
-    p.focusable(key, close, (order::CLOSE_PANEL, 0), pal.texto);
+    p.focusable(key, close, (order::CLOSE_PANEL, 0), pal.text);
     let _ = accessible::HIDE_TAKES;
     let foot_h = p.rem(5.0);
     let foot = Rect::new(
@@ -55,8 +55,8 @@ pub(crate) fn draw(p: &mut Painter<'_>, model: &Model) {
         foot,
         Align::Start,
         panel::FOOT,
-        tokens::SMALL,
-        pal.texto_sec,
+        tokens::DATA,
+        pal.text_secondary,
     );
     rows(p, model, area, foot.y);
 }
@@ -78,17 +78,17 @@ fn row(p: &mut Painter<'_>, model: &Model, take: &TakeRow, area: Rect) {
     let open = model.open.as_ref().is_some_and(|o| o.id == take.id);
     if open {
         p.fill(area, pal.panel2);
-        let bar = p.px(tokens::STROKE_BAR);
+        let bar = p.px(tokens::STROKE_MARK);
         p.fill(
             Rect::new(area.x, area.bottom() - bar, area.w, bar),
-            pal.acento_texto,
+            pal.accent_text,
         );
     } else if p.hovered(area) {
         p.fill(area, pal.panel2.mix(pal.panel, 0.5));
     }
     p.act(area, Action::OpenTake(take.id));
     let key = FocusKey::Do(Action::OpenTake(take.id));
-    p.focusable(key, area, (order::ROWS, 0), pal.texto);
+    p.focusable(key, area, (order::ROWS, 0), pal.text);
     let pad = p.rem(2.0);
     let line = p.rem(1.75);
     let name_area = Rect::new(area.x + pad, area.y + p.rem(0.5), area.w - 2 * pad, line);
@@ -109,27 +109,27 @@ fn normal(p: &mut Painter<'_>, take: &TakeRow, area: Rect, name: Rect, status: R
         Align::Start,
         &take.name,
         tokens::BODY_STRONG,
-        pal.texto,
+        pal.text,
     );
     p.text(
         status,
         Align::Start,
         &take.status.text(),
-        tokens::SMALL,
-        pal.texto,
+        tokens::DATA,
+        pal.text,
     );
     if p.hovered(area) {
         let side = p.rem(2.5);
         let trash = Rect::new(name.right() - side, name.y - p.rem(0.25), side, side);
         let pencil = Rect::new(trash.x - side, trash.y, side, side);
-        p.icon(pencil, icons::PENCIL, tokens::ICON, pal.texto);
-        p.icon(trash, icons::TRASH, tokens::ICON, pal.texto);
+        p.icon(pencil, icons::PENCIL, tokens::ICON, pal.text);
+        p.icon(trash, icons::TRASH, tokens::ICON, pal.text);
         p.act(pencil, Action::StartRename(take.id));
         p.act(trash, Action::AskDelete(take.id));
         let _ = (accessible::RENAME, accessible::DELETE);
     } else {
         let duration = timecode::short(take.duration_samples, 48_000);
-        p.text(name, Align::End, &duration, tokens::SMALL, pal.texto);
+        p.text(name, Align::End, &duration, tokens::DATA, pal.text);
     }
 }
 
@@ -140,18 +140,18 @@ fn confirm(p: &mut Painter<'_>, take: &TakeRow, name: Rect, status: Rect) {
         Align::Start,
         &panel::confirm_delete(&take.name),
         tokens::BODY_STRONG,
-        pal.texto,
+        pal.text,
     );
     let w = (status.w - p.rem(0.5)) / 2;
     let delete = Rect::new(status.x, status.y, w, status.h);
     let cancel = Rect::new(delete.right() + p.rem(0.5), status.y, w, status.h);
-    p.fill(delete, GRABAR);
+    p.fill(delete, pal.rec);
     p.text(
         delete,
         Align::Center,
         panel::DELETE,
         tokens::BODY_STRONG,
-        BLANCO,
+        tokens::WHITE,
     );
     p.fill(cancel, pal.panel);
     p.text(
@@ -159,17 +159,22 @@ fn confirm(p: &mut Painter<'_>, take: &TakeRow, name: Rect, status: Rect) {
         Align::Center,
         panel::CANCEL,
         tokens::BODY_STRONG,
-        pal.texto,
+        pal.text,
     );
     p.act(delete, Action::ConfirmDelete);
     p.act(cancel, Action::CancelDelete);
     let key = |action| FocusKey::Do(action);
-    p.focusable(key(Action::ConfirmDelete), delete, (order::ROWS, 0), BLANCO);
+    p.focusable(
+        key(Action::ConfirmDelete),
+        delete,
+        (order::ROWS, 0),
+        tokens::WHITE,
+    );
     p.focusable(
         key(Action::CancelDelete),
         cancel,
         (order::ROWS, 0),
-        pal.texto,
+        pal.text,
     );
 }
 
@@ -177,16 +182,16 @@ fn rename(p: &mut Painter<'_>, model: &Model, name: Rect, status: Rect) {
     let pal = p.pal();
     let field = Rect::new(name.x, name.y, name.w, name.h);
     p.fill(field, pal.panel);
-    p.outline(field, pal.borde);
+    p.outline(field, pal.border);
     let typed = format!("{}|", p.cx.ui.rename_text);
     p.text(
         field.inset(p.px(4.0)),
         Align::Start,
         &typed,
         tokens::BODY_STRONG,
-        pal.texto,
+        pal.text,
     );
     if let Some(error) = model.renaming.as_ref().and_then(|r| r.error.as_ref()) {
-        p.text(status, Align::Start, error, tokens::SMALL, pal.alerta_texto);
+        p.text(status, Align::Start, error, tokens::DATA, pal.warning_text);
     }
 }

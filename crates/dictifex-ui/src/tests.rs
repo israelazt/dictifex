@@ -9,7 +9,7 @@ use dictifex_domain::peaks::Peaks;
 use dictifex_domain::ports::MicInfo;
 use dictifex_domain::take::TakeStatus;
 
-use crate::tokens::DARK;
+use crate::tokens::{DARK, DICTIFEX_DARK};
 use crate::{seek_sample, slider_level, view, Ctx, Frame, Target, UiState};
 use dictifex_domain::draw::Rect;
 
@@ -47,6 +47,7 @@ pub(crate) fn frame(model: &Model, ui: &UiState) -> Frame {
         size: (1440, 810),
         scale: 1.0,
         palette: &DARK,
+        own: &DICTIFEX_DARK,
         measure: &Ruler,
         ui,
     };
@@ -279,6 +280,7 @@ fn a_low_window_still_offers_every_card() {
         size: (1440, 700),
         scale: 1.0,
         palette: &DARK,
+        own: &DICTIFEX_DARK,
         measure: &Ruler,
         ui: &UiState::default(),
     };
@@ -325,6 +327,7 @@ pub(crate) fn frame_at(model: &Model, size: (i32, i32), scroll_px: i32) -> Frame
         size,
         scale: 1.0,
         palette: &DARK,
+        own: &DICTIFEX_DARK,
         measure: &Ruler,
         ui: &ui,
     };

@@ -61,7 +61,7 @@ pub(crate) fn draw(p: &mut Painter<'_>, card: Rect, spec: &WaveSpec) {
         noise_band(p, area, from, to);
     }
     bars(p, area, spec);
-    let line = p.px(tokens::STROKE_LINE);
+    let line = p.px(tokens::STROKE_FIELD);
     let x = area.x + (spec.head.clamp(0.0, 1.0) * area.w as f32) as i32;
     p.fill(
         Rect::new(
@@ -70,7 +70,7 @@ pub(crate) fn draw(p: &mut Painter<'_>, card: Rect, spec: &WaveSpec) {
             line,
             area.h,
         ),
-        pal.texto,
+        pal.text,
     );
     if spec.seekable {
         p.hit(
@@ -94,7 +94,7 @@ fn ruler(p: &mut Painter<'_>, card: Rect, area: Rect, spec: &WaveSpec) {
     let mut mark = 0_u32;
     while f64::from(mark) <= seconds {
         let label = timecode::short(u64::from(mark) * u64::from(spec.rate), spec.rate);
-        let w = p.width(&label, tokens::SMALL) + 4;
+        let w = p.width(&label, tokens::DATA) + 4;
         let center = area.x + (f64::from(mark) / seconds * f64::from(area.w)) as i32;
         let (x, align) = if mark == 0 {
             (card.x + edge, Align::Start)
@@ -107,8 +107,8 @@ fn ruler(p: &mut Painter<'_>, card: Rect, area: Rect, spec: &WaveSpec) {
             Rect::new(x, card.y, w, h),
             align,
             &label,
-            tokens::SMALL,
-            pal.texto_sec,
+            tokens::DATA,
+            pal.text_secondary,
         );
         mark += step;
     }
@@ -119,7 +119,7 @@ fn noise_band(p: &mut Painter<'_>, area: Rect, from: f32, to: f32) {
     let x0 = area.x + (from * area.w as f32) as i32;
     let x1 = area.x + (to * area.w as f32) as i32;
     let band = Rect::new(x0, area.y, (x1 - x0).max(1), area.h);
-    p.fill(band, pal.banda);
+    p.fill(band, pal.band);
     // At the top of the band: the bars of a silence are low and sit in the middle. Too short
     // an area has no room for it.
     if area.h < p.rem(5.0) {
@@ -131,15 +131,15 @@ fn noise_band(p: &mut Painter<'_>, area: Rect, from: f32, to: f32) {
         label,
         Align::Start,
         edit::NOISE_SAMPLE,
-        tokens::SMALL,
-        pal.alerta_texto,
+        tokens::DATA,
+        pal.warning_text,
     );
 }
 
 fn bars(p: &mut Painter<'_>, area: Rect, spec: &WaveSpec) {
     let pal = p.pal();
     let n = bars_in(p, area);
-    let gap = p.px(tokens::STROKE_LINE);
+    let gap = p.px(tokens::STROKE_FIELD);
     let bar_w = ((area.w - gap * (n as i32 - 1)) as f32 / n as f32).max(1.0);
     let middle = area.y + area.h / 2;
     for (i, peak) in spec.bars.iter().take(n).enumerate() {
@@ -150,7 +150,7 @@ fn bars(p: &mut Painter<'_>, area: Rect, spec: &WaveSpec) {
             .max(2.0) as i32;
         let center = (i as f32 + 0.5) / n as f32;
         let color = match spec.noise {
-            Some((from, to)) if center >= from && center < to => pal.alerta_texto,
+            Some((from, to)) if center >= from && center < to => pal.warning_text,
             _ if center < spec.head => spec.played,
             _ => spec.pending,
         };

@@ -154,6 +154,7 @@ impl App {
             size: (size.width as i32, size.height as i32),
             scale,
             palette: &tokens::DARK,
+            own: &tokens::DICTIFEX_DARK,
             measure: &*self.fonts,
             ui: &self.ui,
         };

@@ -12,7 +12,7 @@ use crate::focus::{order, FocusKey};
 use crate::frame::Painter;
 use crate::icons;
 use crate::stage::foot_top;
-use crate::tokens::{self, TextStyle, ACENTO, BLANCO, GRABAR, TINTA_ACENTO};
+use crate::tokens::{self, TextStyle};
 
 /// What the foot has in each of its three places.
 struct Foot {
@@ -159,7 +159,7 @@ fn draw_summary(p: &mut Painter<'_>, area: Rect, foot: &Foot, model: &Model) {
     let title = Rect::new(area.x + pad, area.y + p.rem(0.5), inner_w, title_h);
     // Two lines are allowed; a longer summary goes down a size.
     let style = p.fit(&foot.summary, tokens::SUMMARY, 2 * inner_w - p.rem(2.0));
-    p.text(title, Align::Start, &foot.summary, style, pal.texto);
+    p.text(title, Align::Start, &foot.summary, style, pal.text);
     let hint = Rect::new(
         area.x + pad,
         area.bottom() - hint_h - p.rem(0.5),
@@ -167,11 +167,11 @@ fn draw_summary(p: &mut Painter<'_>, area: Rect, foot: &Foot, model: &Model) {
         hint_h,
     );
     let color = if model.too_quiet && model.mode == Mode::Editar {
-        pal.alerta_texto
+        pal.warning_text
     } else {
-        pal.texto_sec
+        pal.text_secondary
     };
-    p.text(hint, Align::Start, &foot.summary_hint, tokens::SMALL, color);
+    p.text(hint, Align::Start, &foot.summary_hint, tokens::DATA, color);
 }
 
 fn draw_button(p: &mut Painter<'_>, area: Rect, button: &Button, primary: bool, model: &Model) {
@@ -191,7 +191,7 @@ fn draw_button(p: &mut Painter<'_>, area: Rect, button: &Button, primary: bool, 
     } else {
         p.rem(2.0)
     };
-    let icon_size = tokens::ICON_FOOT;
+    let icon_size = tokens::ICON_LARGE;
     let icon_w = p.px(icon_size);
     let icon_area = Rect::new(area.x + pad, area.y, icon_w, area.h);
     icon_fill(p, icon_area, &button.fill, icon_w, primary);
@@ -205,7 +205,7 @@ fn draw_button(p: &mut Painter<'_>, area: Rect, button: &Button, primary: bool, 
     let hint_color = if primary || !enabled {
         fg
     } else {
-        pal.texto_sec
+        pal.text_secondary
     };
     let words = (button, primary, fg, hint_color);
     button_words(p, area, text_x, words);
@@ -228,14 +228,14 @@ fn button_words(
         p.rem(2.0)
     };
     let style: TextStyle = if primary {
-        tokens::FOOT_PRIMARY
+        tokens::ACTION
     } else {
-        tokens::HEADING
+        tokens::TITLE
     };
     let w = area.right() - text_x - pad / 2;
     let style = p.fit(button.title, style, w);
     let hint_h = p.rem(1.5);
-    let title_h = p.rem(style.size_rem + 0.5);
+    let title_h = p.px(f32::from(style.size_px) + 8.0);
     let block = title_h + hint_h;
     let top = area.y + (area.h - block) / 2;
     p.text(
@@ -249,7 +249,7 @@ fn button_words(
         Rect::new(text_x, top + title_h, w, hint_h),
         Align::Start,
         &button.hint,
-        tokens::SMALL,
+        tokens::DATA,
         hint_color,
     );
 }
@@ -263,15 +263,15 @@ fn button_colors(
 ) -> (Rgba, Rgba) {
     let pal = p.pal();
     if !enabled {
-        return (pal.panel2, pal.texto_sec);
+        return (pal.panel2, pal.text_secondary);
     }
     if !primary {
-        return (pal.panel, pal.texto);
+        return (pal.panel, pal.text);
     }
     if model.recording.is_some() && matches!(button.fill, IconFill::Square) {
-        return (GRABAR, BLANCO);
+        return (pal.rec, tokens::WHITE);
     }
-    (ACENTO, TINTA_ACENTO)
+    (pal.accent, pal.on_accent)
 }
 
 /// The fills under the ring and the square of the icons (V8).
@@ -284,11 +284,12 @@ fn icon_fill(p: &mut Painter<'_>, icon: Rect, fill: &IconFill, size: i32, primar
         IconFill::None => {}
         IconFill::Disc => {
             let d = side(20.0 / 24.0);
-            p.list.disc(Rect::new(cx - d / 2, cy - d / 2, d, d), GRABAR);
+            p.list
+                .disc(Rect::new(cx - d / 2, cy - d / 2, d, d), p.pal().rec);
         }
         IconFill::Square => {
             let d = side(18.0 / 24.0);
-            p.fill(Rect::new(cx - d / 2, cy - d / 2, d, d), BLANCO);
+            p.fill(Rect::new(cx - d / 2, cy - d / 2, d, d), tokens::WHITE);
         }
     }
 }

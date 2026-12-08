@@ -13,7 +13,7 @@ use dictifex_domain::timecode;
 use crate::cards::{self, Choice};
 use crate::focus::{order, FocusKey, GROUP_LISTEN, GROUP_MICS};
 use crate::frame::{main_width, Painter, Target};
-use crate::tokens::{self, ONDA_GRABANDO};
+use crate::tokens::{self};
 use crate::wave::{self, WaveSpec};
 
 const RATE: u32 = 48_000;
@@ -90,9 +90,15 @@ fn titles(p: &mut Painter<'_>, l: &Layout, title: &str, subtitle: &str) {
     let pal = p.pal();
     let w = (l.x1 - l.x0) / 2;
     let title_area = Rect::new(l.x0, l.title_y, w, p.rem(3.0));
-    p.text(title_area, Align::Start, title, tokens::TITLE, pal.texto);
+    p.text(title_area, Align::Start, title, tokens::ACTION, pal.text);
     let sub = Rect::new(l.x0, l.title_y + p.rem(3.25), w, p.rem(1.75));
-    p.text(sub, Align::Start, subtitle, tokens::SMALL, pal.texto_sec);
+    p.text(
+        sub,
+        Align::Start,
+        subtitle,
+        tokens::DATA,
+        pal.text_secondary,
+    );
 }
 
 // ---- record
@@ -106,7 +112,7 @@ fn draw_record(p: &mut Painter<'_>, model: &Model, l: &Layout) {
         None => ("0:00".to_string(), record::READY.to_string()),
     };
     titles(p, l, &title, &subtitle);
-    let subtitle_end = l.x0 + p.width(&subtitle, tokens::SMALL);
+    let subtitle_end = l.x0 + p.width(&subtitle, tokens::DATA);
     mic_select(p, model, l, subtitle_end);
     // The card has two rows: the meter and the input volume.
     let meter_h = p.rem(tokens::FOOT_H + tokens::LEVEL_ROW_H);
@@ -146,8 +152,8 @@ fn record_wave(p: &Painter<'_>, model: &Model, card: Rect) -> WaveSpec {
         total,
         rate: RATE,
         bars,
-        played: ONDA_GRABANDO,
-        pending: ONDA_GRABANDO,
+        played: p.pal().rec_dot,
+        pending: p.pal().rec_dot,
         head: elapsed as f32 / total as f32,
         noise: None,
         seekable: false,
@@ -170,7 +176,7 @@ fn mic_select_rect(p: &Painter<'_>, l: &Layout) -> Rect {
 fn mic_select(p: &mut Painter<'_>, model: &Model, l: &Layout, subtitle_end: i32) {
     let pal = p.pal();
     let area = mic_select_rect(p, l);
-    let label_w = p.width(app::MICROPHONE, tokens::SMALL) + p.rem(1.0);
+    let label_w = p.width(app::MICROPHONE, tokens::DATA) + p.rem(1.0);
     let label = Rect::new(area.x - label_w - p.rem(1.0), area.y, label_w, area.h);
     // In a narrow window the label gives way to the subtitle.
     if label.x > subtitle_end + p.rem(1.0) {
@@ -178,25 +184,25 @@ fn mic_select(p: &mut Painter<'_>, model: &Model, l: &Layout, subtitle_end: i32)
             label,
             Align::End,
             app::MICROPHONE,
-            tokens::SMALL,
-            pal.texto_sec,
+            tokens::DATA,
+            pal.text_secondary,
         );
     }
     p.fill(area, pal.panel);
-    p.outline(area, pal.borde);
+    p.outline(area, pal.border);
     let name = Rect::new(area.x + p.rem(1.0), area.y, area.w - p.rem(3.5), area.h);
     p.text(
         name,
         Align::Start,
         &mic_name(model),
         tokens::BODY_STRONG,
-        pal.texto,
+        pal.text,
     );
     let arrow = Rect::new(area.right() - p.rem(3.0), area.y, p.rem(2.5), area.h);
-    p.icon(arrow, crate::icons::CHEVRON_DOWN, tokens::ICON, pal.texto);
+    p.icon(arrow, crate::icons::CHEVRON_DOWN, tokens::ICON, pal.text);
     if model.recording.is_none() {
         p.hit(area, Target::ToggleMicList);
-        p.focusable(FocusKey::MicSelect, area, (order::TOP, 0), pal.texto);
+        p.focusable(FocusKey::MicSelect, area, (order::TOP, 0), pal.text);
     }
 }
 
@@ -212,23 +218,29 @@ pub(crate) fn draw_mic_list(p: &mut Painter<'_>, model: &Model) {
     let count = model.mics.len().max(1) as i32;
     let list = Rect::new(select.x, select.bottom(), select.w, row_h * count);
     p.fill(list, pal.panel);
-    p.outline(list, pal.borde);
+    p.outline(list, pal.border);
     if model.mics.is_empty() {
         let row = Rect::new(list.x + p.rem(1.0), list.y, list.w - p.rem(2.0), row_h);
-        p.text(row, Align::Start, app::NO_MIC, tokens::BODY, pal.texto_sec);
+        p.text(
+            row,
+            Align::Start,
+            app::NO_MIC,
+            tokens::BODY,
+            pal.text_secondary,
+        );
         return;
     }
     for (i, mic) in model.mics.iter().enumerate() {
         let row = Rect::new(list.x, list.y + i as i32 * row_h, list.w, row_h);
         let selected = model.mic.as_ref() == Some(&mic.id);
         if p.hovered(row) {
-            p.fill(row.inset(p.px(tokens::STROKE_LINE)), pal.panel2);
+            p.fill(row.inset(p.px(tokens::STROKE_FIELD)), pal.panel2);
         }
-        let bar = p.px(tokens::STROKE_BAR);
+        let bar = p.px(tokens::STROKE_MARK);
         if selected {
             p.fill(
                 Rect::new(row.x + p.px(2.0), row.y + p.px(2.0), bar, row.h - p.px(4.0)),
-                pal.acento_texto,
+                pal.accent_text,
             );
         }
         let style = if selected {
@@ -237,10 +249,10 @@ pub(crate) fn draw_mic_list(p: &mut Painter<'_>, model: &Model) {
             tokens::BODY
         };
         let text = Rect::new(row.x + p.rem(1.0), row.y, row.w - p.rem(2.0), row.h);
-        p.text(text, Align::Start, &mic.name, style, pal.texto);
+        p.text(text, Align::Start, &mic.name, style, pal.text);
         p.act(row, Action::SelectMic(mic.id.clone()));
         let key = FocusKey::Do(Action::SelectMic(mic.id.clone()));
-        p.focusable(key, row, (order::TOP, GROUP_MICS), pal.texto);
+        p.focusable(key, row, (order::TOP, GROUP_MICS), pal.text);
     }
 }
 
@@ -280,8 +292,8 @@ fn cover_edges(p: &mut Painter<'_>, l: &Layout) {
     let (w, h) = p.cx.size;
     let top = Rect::new(0, 0, w, p.rem(tokens::HEADER_H));
     let bottom = Rect::new(0, l.limit, w, h - l.limit);
-    p.fill(top, pal.fondo);
-    p.fill(bottom, pal.fondo);
+    p.fill(top, pal.background);
+    p.fill(bottom, pal.background);
     p.hit(top, Target::DragWindow);
     p.hit(bottom, Target::Nothing);
 }
@@ -296,9 +308,9 @@ fn edit_wave(p: &Painter<'_>, model: &Model, open: &OpenView, card: Rect) -> Wav
     };
     let fraction = |sample: usize| sample as f32 / total.max(1) as f32;
     let pending = if model.listen == Listen::Limpio && open.clean_peaks.is_some() {
-        pal.acento_texto
+        pal.accent_text
     } else {
-        pal.onda_apagada
+        p.own().wave_off
     };
     WaveSpec {
         total,
@@ -310,7 +322,7 @@ fn edit_wave(p: &Painter<'_>, model: &Model, open: &OpenView, card: Rect) -> Wav
             },
             n,
         ),
-        played: pal.texto,
+        played: pal.text,
         pending,
         head: fraction(model.position),
         noise: model
@@ -340,13 +352,13 @@ fn listen_group(p: &mut Painter<'_>, model: &Model, l: &Layout) {
     ];
     let place = (order::TOP, GROUP_LISTEN);
     let group = cards::option_group(p, l.x1, l.control_y, (Some(btn_w), 2.0, place), choices);
-    let label_w = p.width(edit::LISTEN_TITLE, tokens::SMALL) + p.rem(1.0);
+    let label_w = p.width(edit::LISTEN_TITLE, tokens::DATA) + p.rem(1.0);
     let label = Rect::new(group.x - label_w - p.rem(1.0), group.y, label_w, group.h);
     p.text(
         label,
         Align::End,
         edit::LISTEN_TITLE,
-        tokens::SMALL,
-        pal.texto_sec,
+        tokens::DATA,
+        pal.text_secondary,
     );
 }
