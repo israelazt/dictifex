@@ -4,7 +4,7 @@
   "name": "Dictifex",
   "description": "Graba tu voz, limpia el ruido y deja el volumen listo para publicar",
   "descriptions": { "en": "Records your voice, removes the noise and leaves the volume ready to publish" },
-  "version": "0.1.0",
+  "version": "0.2.0",
   "repository": "israelazt/dictifex",
   "license": "MIT",
   "targets": {

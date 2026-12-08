@@ -58,8 +58,20 @@ dictifex --version
 - `devices` lista los micrófonos.
 - `record` graba N segundos (10 por defecto) en un WAV; `--mic` elige el micrófono por parte de su nombre.
 - `measure` dice la sonoridad, el pico verdadero y dónde está el primer silencio.
-- `process` aplica la misma cadena que la ventana: `--noise` y `--echo` (no, suave, medio, fuerte), `--voice` (natural, calida, radio) y `--target` (voz, video, emision).
+- `process` aplica la misma cadena que la ventana: `--noise` y `--echo` (no, suave, medio, fuerte), `--voice` (natural, calida, radio) y `--target` (voz, video, emision). No escribe sobre un archivo que ya existe sin `--replace`.
 - `status` comprueba que la app funciona; `help` lista todo.
+
+## Limpiar la voz de una toma de Luminifex
+
+[Luminifex](https://github.com/israelazt/luminifex) graba cada toma del Creador en una carpeta, con el micrófono aparte en `audio-mic.wav`. Con su selector **Micrófono: Dictifex** lo hace solo. A mano, para una toma ya grabada:
+
+```
+dictifex process "C:\Videos\Luminifex\Toma 2026-12-08" --target video
+```
+
+Aparece `audio-mic-limpio.wav` junto al original, con el mismo número de muestras y sin desplazamiento. El original no se toca. Deja un segundo sin hablar al empezar para que aprenda el ruido de fondo.
+
+Con `--json`, la respuesta es una línea que otro programa puede leer (el formato está en `crates/dictifex-app/tests/data/dictifex-process.json`). Si falla, la línea lleva `"error"` y el programa sale con código 1.
 
 ## Dónde guarda las cosas
 

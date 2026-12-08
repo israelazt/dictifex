@@ -1,9 +1,12 @@
 # Cambios
 
-## Sin publicar
+## 0.2.0
 
-La interfaz usa Fexarium Kit, la misma de toda la familia.
+Luminifex puede pedirle a Dictifex que limpie la voz de sus tomas, y la interfaz usa Fexarium Kit, la misma de toda la familia.
 
+- **`process --json`**: responde una línea para otro programa, también cuando falla. Sin un silencio del que aprender el ruido, limpia lo demás y lo dice.
+- **`process` no pisa nada**: si el archivo de salida ya existe, hace falta `--replace`, y la salida nunca puede ser la entrada.
+- Una toma de una hora se limpia usando una cuarta parte menos de memoria.
 - **Icono de Dictifex** en el programa, la barra de tareas y Alt+Tab.
 - **Cabecera** con el logo de Dictifex. El proyecto y el formato van juntos a la derecha, y el botón de las tomas es solo un icono.
 - El nombre va inclinado junto al logo, los botones de la ventana son iguales a los de Luminifex y los paneles del tema oscuro son un poco más oscuros.
