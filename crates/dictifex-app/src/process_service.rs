@@ -274,7 +274,7 @@ impl ProcessService {
 
 /// How far under the voice the noise sample is, before and after the chain; `None` when either
 /// cannot be measured.
-fn noise_distance(
+pub(crate) fn noise_distance(
     original: &[f32],
     output: &ChainOutput,
     range: SampleRange,

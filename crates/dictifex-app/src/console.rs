@@ -2,18 +2,18 @@
 //! there is a window. It works against the same ports as the core.
 
 use std::path::Path;
-use std::sync::atomic::AtomicBool;
 
 use dictifex_domain::audio::Audio;
 use dictifex_domain::ports::{Capture, Clock, Exporter, Microphones, TakeFiles};
 use dictifex_domain::timecode;
-use dictifex_dsp::chain::{self, ChainSettings};
 use dictifex_dsp::loudness::measure;
 use dictifex_dsp::silence::first_silence;
 
 use crate::capture_service::CaptureService;
+use crate::clean_file::{clean_file, Cleaned, ProcessOptions};
 use crate::command::Output;
-use crate::process_service::{character_of, echo_level, noise_level, target, ProcessSettings};
+use crate::process_report::{failure_json, ProcessReport};
+use crate::process_service::ProcessSettings;
 
 /// The rate of everything the app records.
 const RATE: u32 = 48_000;
@@ -102,58 +102,30 @@ impl Console {
         }
     }
 
-    /// `process`: the chain over a WAV, written to another WAV.
-    pub fn process(&mut self, input: &Path, output: &Path, choices: ProcessSettings) -> Output {
-        let ProcessSettings {
-            noise,
-            echo,
-            character,
-            volume,
-        } = choices;
-        let audio = match self.files.read(input) {
-            Ok(audio) => audio,
-            Err(error) => return fail(format!("No se pudo leer {}: {error}", input.display())),
-        };
-        let range = first_silence(&audio.samples, audio.rate);
-        if noise.removes_noise() && range.is_none() {
-            return fail(dictifex_domain::texts::edit::NO_SILENCE);
-        }
-        let sample = range.map(|r| &audio.samples[r]);
-        let settings = ChainSettings {
-            noise: noise_level(noise),
-            echo: echo_level(echo),
-            character: character_of(character),
-            target: target(volume),
-        };
-        let result = chain::run(
-            &audio.samples,
-            audio.rate,
-            &settings,
-            sample,
-            &mut |_| {},
-            &AtomicBool::new(false),
+    /// `process`: the chain over a WAV, written to another WAV. With `--json` the answer is
+    /// the line of `process_report`, also when it fails.
+    pub fn process(
+        &mut self,
+        input: &Path,
+        output: &Path,
+        choices: ProcessSettings,
+        options: &ProcessOptions,
+    ) -> Output {
+        let result = clean_file(
+            self.files.as_ref(),
+            self.exporter.as_mut(),
+            (input, output),
+            choices,
+            options,
         );
-        let cleaned = match result {
-            Ok(cleaned) => cleaned,
-            Err(error) => return fail(format!("No se pudo procesar: {error}")),
-        };
-        let written = Audio::new(audio.rate, cleaned.samples);
-        if let Err(error) = self.exporter.write(output, &written) {
-            return fail(format!("No se pudo escribir {}: {error}", output.display()));
+        match result {
+            Ok(done) if options.json => {
+                ok(ProcessReport::new((input, output), choices, options, &done).to_json())
+            }
+            Ok(done) => ok(summary_text(&done, output)),
+            Err(error) if options.json => fail(failure_json(&error)),
+            Err(error) => fail(error),
         }
-        ok(format!(
-            "Antes:   {} LUFS, {} dBTP\nDespués: {} LUFS, {} dBTP{}\nEscrito: {}",
-            level(cleaned.before.integrated_lufs),
-            level(cleaned.before.true_peak_db),
-            level(cleaned.after.integrated_lufs),
-            level(cleaned.after.true_peak_db),
-            if cleaned.gain_capped {
-                "\nVolumen por debajo del objetivo: la toma está muy baja"
-            } else {
-                ""
-            },
-            output.display()
-        ))
     }
 
     /// `record`: records `seconds` from the microphone whose name or id contains `mic`
@@ -237,6 +209,23 @@ impl Console {
             timecode::short(recorded, RATE)
         ))
     }
+}
+
+/// What `process` tells a person.
+fn summary_text(done: &Cleaned, output: &Path) -> String {
+    format!(
+        "Antes:   {} LUFS, {} dBTP\nDespués: {} LUFS, {} dBTP{}\nEscrito: {}",
+        level(done.before.integrated_lufs),
+        level(done.before.true_peak_db),
+        level(done.after.integrated_lufs),
+        level(done.after.true_peak_db),
+        if done.gain_capped {
+            "\nVolumen por debajo del objetivo: la toma está muy baja"
+        } else {
+            ""
+        },
+        output.display()
+    )
 }
 
 fn report(audio: &Audio) -> Result<String, String> {
@@ -364,6 +353,7 @@ mod tests {
             Path::new("voz.wav"),
             Path::new("limpia.wav"),
             settings(NoiseChoice::Medio, VolumeChoice::VozEnOff),
+            &ProcessOptions::default(),
         );
         assert!(out.ok, "{}", out.text);
         assert!(
@@ -388,6 +378,7 @@ mod tests {
             Path::new("ruidosa.wav"),
             Path::new("x.wav"),
             settings(NoiseChoice::Fuerte, VolumeChoice::Video),
+            &ProcessOptions::default(),
         );
         assert!(
             !out.ok && out.text.contains("No hay silencio"),
@@ -399,8 +390,113 @@ mod tests {
             Path::new("ruidosa.wav"),
             Path::new("x.wav"),
             settings(NoiseChoice::No, VolumeChoice::Video),
+            &ProcessOptions::default(),
         );
         assert!(without.ok, "{}", without.text);
+    }
+
+    fn process_to(rig: &mut Rig, input: &str, output: &str, options: &ProcessOptions) -> Output {
+        rig.console.process(
+            Path::new(input),
+            Path::new(output),
+            settings(NoiseChoice::Medio, VolumeChoice::Video),
+            options,
+        )
+    }
+
+    #[test]
+    fn an_existing_output_is_kept_unless_replace_is_given() {
+        let mut rig = rig();
+        rig.files.add_file("voz.wav", take());
+        rig.exporter.there_is("limpia.wav");
+        let out = process_to(
+            &mut rig,
+            "voz.wav",
+            "limpia.wav",
+            &ProcessOptions::default(),
+        );
+        assert_eq!(
+            out.text,
+            "Ya existe limpia.wav; usa --replace para reemplazarlo"
+        );
+        assert!(!out.ok && rig.exporter.written().is_empty());
+        let replace = ProcessOptions {
+            replace: true,
+            ..ProcessOptions::default()
+        };
+        assert!(process_to(&mut rig, "voz.wav", "limpia.wav", &replace).ok);
+        assert_eq!(rig.exporter.written().len(), 1);
+    }
+
+    #[test]
+    fn the_input_is_never_the_output() {
+        let mut rig = rig();
+        rig.files.add_file("voz.wav", take());
+        let replace = ProcessOptions {
+            replace: true,
+            ..ProcessOptions::default()
+        };
+        let out = process_to(&mut rig, "voz.wav", "voz.wav", &replace);
+        assert_eq!(
+            out.text,
+            "La salida no puede ser el mismo archivo que la entrada"
+        );
+        assert!(!out.ok && rig.exporter.written().is_empty());
+    }
+
+    fn json() -> ProcessOptions {
+        ProcessOptions {
+            json: true,
+            ..ProcessOptions::default()
+        }
+    }
+
+    #[test]
+    fn a_program_gets_one_line_and_a_take_without_silence_is_still_cleaned() {
+        let mut rig = rig();
+        rig.files.add_file("voz.wav", take());
+        rig.files
+            .add_file("seguida.wav", signals::voice(48_000 * 3));
+        let with = process_to(&mut rig, "voz.wav", "a.wav", &json());
+        assert!(with.ok && with.text.lines().count() == 1, "{}", with.text);
+        assert!(with.text.contains("\"noise\":\"medio\""), "{}", with.text);
+        assert!(with.text.contains("\"no_silence\":false"));
+        assert!(with.text.contains("\"samples\":240000"));
+        let without = process_to(&mut rig, "seguida.wav", "b.wav", &json());
+        assert!(without.ok, "{}", without.text);
+        assert!(
+            without.text.contains("\"noise\":\"no\""),
+            "{}",
+            without.text
+        );
+        assert!(without.text.contains("\"no_silence\":true"));
+        assert!(without.text.contains("\"noise_drop_db\":null"));
+    }
+
+    #[test]
+    fn a_failure_is_one_line_with_the_reason() {
+        let mut rig = rig();
+        let out = process_to(&mut rig, "falta.wav", "a.wav", &json());
+        assert!(!out.ok);
+        assert_eq!(out.text.lines().count(), 1);
+        assert!(
+            out.text.starts_with(
+                "{\"format\":\"dictifex-process\",\"version\":1,\"error\":\"No se pudo leer falta.wav"
+            ),
+            "{}",
+            out.text
+        );
+    }
+
+    #[test]
+    fn without_json_the_text_does_not_change() {
+        let mut rig = rig();
+        rig.files.add_file("voz.wav", take());
+        let out = process_to(&mut rig, "voz.wav", "a.wav", &ProcessOptions::default());
+        let lines: Vec<&str> = out.text.lines().collect();
+        assert!(lines[0].starts_with("Antes:   "), "{}", out.text);
+        assert!(lines[1].starts_with("Después: "), "{}", out.text);
+        assert_eq!(lines.last(), Some(&"Escrito: a.wav"));
     }
 
     #[test]

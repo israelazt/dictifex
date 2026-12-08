@@ -19,6 +19,14 @@ impl HoundExporter {
 }
 
 impl Exporter for HoundExporter {
+    fn exists(&self, path: &Path) -> bool {
+        path.exists()
+    }
+
+    fn same_file(&self, a: &Path, b: &Path) -> bool {
+        a == b || matches!((fs::canonicalize(a), fs::canonicalize(b)), (Ok(a), Ok(b)) if a == b)
+    }
+
     fn write(&mut self, path: &Path, audio: &Audio) -> Result<(), String> {
         let fail = |error: &dyn std::fmt::Display| {
             format!("no se pudo escribir {}: {error}", path.display())
@@ -94,6 +102,31 @@ mod tests {
             .unwrap();
         assert_eq!(fs::read(&original).unwrap(), before);
         assert_eq!(files.read(&target).unwrap().samples.len(), 100);
+    }
+
+    #[test]
+    fn the_output_is_written_whole_or_not_at_all() {
+        let folder = TestFolder::new("export-whole");
+        // A folder in the way: the last step (the rename) fails.
+        let path = folder.path().join("out.wav");
+        fs::create_dir_all(path.join("busy")).unwrap();
+        let result = HoundExporter::new().write(&path, &Audio::new(48_000, vec![0.5; 100]));
+        assert!(result.is_err());
+        assert!(path.is_dir(), "what was there is kept");
+        assert!(!folder.path().join("out.wav.part").exists());
+    }
+
+    #[test]
+    fn the_same_file_is_known_however_it_is_written() {
+        let folder = TestFolder::new("export-same");
+        let path = folder.path().join("a.wav");
+        fs::write(&path, b"x").unwrap();
+        let around = folder.path().join(".").join("A.WAV");
+        let exporter = HoundExporter::new();
+        assert!(exporter.same_file(&path, &path));
+        assert_eq!(exporter.same_file(&path, &around), cfg!(windows));
+        assert!(!exporter.same_file(&path, &folder.path().join("b.wav")));
+        assert!(exporter.exists(&path) && !exporter.exists(&folder.path().join("b.wav")));
     }
 
     #[test]

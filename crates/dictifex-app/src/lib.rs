@@ -5,11 +5,13 @@
 #![forbid(unsafe_code)]
 
 pub mod capture_service;
+pub mod clean_file;
 pub mod command;
 pub mod console;
 pub mod core;
 pub mod export_service;
 pub mod playback_service;
+pub mod process_report;
 pub mod process_service;
 pub mod record_service;
 pub mod shared;

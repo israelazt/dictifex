@@ -107,6 +107,12 @@ pub trait TakeFiles: Send {
 /// Writes the exported WAV (24 bits, mono).
 pub trait Exporter: Send {
     fn write(&mut self, path: &Path, audio: &Audio) -> Result<(), String>;
+
+    /// Whether there is already something at `path`.
+    fn exists(&self, path: &Path) -> bool;
+
+    /// Whether `a` and `b` are the same file, however each one is written.
+    fn same_file(&self, a: &Path, b: &Path) -> bool;
 }
 
 /// Plays a take, the original or the clean one, from the same position.

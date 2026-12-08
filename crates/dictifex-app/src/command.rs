@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use dictifex_domain::choices::{CharacterChoice, EchoChoice, NoiseChoice, VolumeChoice};
 use dictifex_domain::ports::Clock;
 
+use crate::clean_file::ProcessOptions;
 use crate::console::Console;
 use crate::process_service::ProcessSettings;
 use crate::status::StatusService;
@@ -33,6 +34,7 @@ pub enum Command {
         input: PathBuf,
         output: PathBuf,
         settings: ProcessSettings,
+        options: ProcessOptions,
     },
 }
 
@@ -53,8 +55,10 @@ Uso:
                              Graba N segundos (10 por defecto)
   dictifex measure <archivo.wav>
                              Sonoridad, pico verdadero y primer silencio
-  dictifex process <entrada.wav> <salida.wav> | <carpeta-de-toma> [--noise no|suave|medio|fuerte] [--echo no|suave|medio|fuerte] [--voice natural|calida|radio] [--target voz|video|emision]
-                             Limpia el ruido y deja el volumen en el objetivo
+  dictifex process <entrada.wav> <salida.wav> | <carpeta-de-toma> [--noise no|suave|medio|fuerte] [--echo no|suave|medio|fuerte] [--voice natural|calida|radio] [--target voz|video|emision] [--replace] [--json]
+                             Limpia el ruido y deja el volumen en el objetivo. No pisa un
+                             archivo que ya existe sin --replace. Con --json responde una
+                             línea para otro programa.
   dictifex status [--json]   Comprueba que la app funciona
   dictifex --version         Escribe la versión
   dictifex help              Esta ayuda
@@ -104,7 +108,8 @@ impl Command {
                 input,
                 output,
                 settings,
-            } => Some(console.process(&input, &output, settings)),
+                options,
+            } => Some(console.process(&input, &output, settings, &options)),
             _ => None,
         }
     }
@@ -215,59 +220,66 @@ fn named<'a, T: Copy>(
         })
 }
 
-/// The file to clean and where its clean version goes. A folder (anything that is not a .wav) is a
-/// take of Luminifex: its microphone is cleaned into a file next to it.
+/// The names of the strengths, in the order of the choices.
+pub(crate) const STRENGTHS: [&str; 4] = ["no", "suave", "medio", "fuerte"];
+pub(crate) const VOICES: [(&str, CharacterChoice); 3] = [
+    ("natural", CharacterChoice::Natural),
+    ("calida", CharacterChoice::Calida),
+    ("radio", CharacterChoice::Radio),
+];
+pub(crate) const TARGETS: [(&str, VolumeChoice); 3] = [
+    ("voz", VolumeChoice::VozEnOff),
+    ("video", VolumeChoice::Video),
+    ("emision", VolumeChoice::Emision),
+];
+
+/// The file to clean, where its clean version goes and, if a folder was given, the folder. A
+/// folder (anything that is not a .wav) is a take of Luminifex: its microphone is cleaned into a
+/// file next to it.
 fn process_files<'a, I: Iterator<Item = &'a str>>(
     args: &mut std::iter::Peekable<I>,
-) -> Result<(PathBuf, PathBuf), String> {
+) -> Result<(PathBuf, PathBuf, Option<PathBuf>), String> {
     let first = file_of(args, "el archivo de entrada o la carpeta de una toma")?;
     let is_take = !first
         .extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("wav"));
     if !is_take {
-        return Ok((first, file_of(args, "el archivo de salida")?));
+        return Ok((first, file_of(args, "el archivo de salida")?, None));
     }
     let output = match args.peek() {
         Some(next) if !next.starts_with("--") => file_of(args, "el archivo de salida")?,
         _ => first.join(TAKE_CLEAN),
     };
-    Ok((first.join(TAKE_MIC), output))
+    Ok((first.join(TAKE_MIC), output, Some(first)))
+}
+
+/// The strength named after `option`, as its place in the list of choices.
+fn strength<'a>(args: &mut impl Iterator<Item = &'a str>, option: &str) -> Result<usize, String> {
+    let names: [(&str, usize); 4] = std::array::from_fn(|i| (STRENGTHS[i], i));
+    named(args, option, &names)
 }
 
 fn parse_process<'a>(args: impl Iterator<Item = &'a str>) -> Result<Command, String> {
     let mut args = args.peekable();
-    let (input, output) = process_files(&mut args)?;
-    let strengths = [("no", 0), ("suave", 1), ("medio", 2), ("fuerte", 3)];
+    let (input, output, folder) = process_files(&mut args)?;
     let mut settings = ProcessSettings {
         noise: NoiseChoice::Medio,
         echo: EchoChoice::No,
         character: CharacterChoice::Natural,
         volume: VolumeChoice::VozEnOff,
     };
+    let mut options = ProcessOptions {
+        folder,
+        ..ProcessOptions::default()
+    };
     while let Some(arg) = args.next() {
         match arg {
-            "--noise" => {
-                settings.noise = NoiseChoice::ALL[named(&mut args, arg, &strengths)?];
-            }
-            "--echo" => {
-                settings.echo = EchoChoice::ALL[named(&mut args, arg, &strengths)?];
-            }
-            "--voice" => {
-                let voices = [
-                    ("natural", CharacterChoice::Natural),
-                    ("calida", CharacterChoice::Calida),
-                    ("radio", CharacterChoice::Radio),
-                ];
-                settings.character = named(&mut args, arg, &voices)?;
-            }
-            "--target" => {
-                let targets = [
-                    ("voz", VolumeChoice::VozEnOff),
-                    ("video", VolumeChoice::Video),
-                    ("emision", VolumeChoice::Emision),
-                ];
-                settings.volume = named(&mut args, arg, &targets)?;
-            }
+            "--noise" => settings.noise = NoiseChoice::ALL[strength(&mut args, arg)?],
+            "--echo" => settings.echo = EchoChoice::ALL[strength(&mut args, arg)?],
+            "--voice" => settings.character = named(&mut args, arg, &VOICES)?,
+            "--target" => settings.volume = named(&mut args, arg, &TARGETS)?,
+            "--replace" => options.replace = true,
+            "--json" => options.json = true,
             other => return Err(format!("opción desconocida: {other}")),
         }
     }
@@ -275,6 +287,7 @@ fn parse_process<'a>(args: impl Iterator<Item = &'a str>) -> Result<Command, Str
         input,
         output,
         settings,
+        options,
     })
 }
 
@@ -369,7 +382,8 @@ mod tests {
                     echo: EchoChoice::No,
                     character: CharacterChoice::Natural,
                     volume: VolumeChoice::VozEnOff
-                }
+                },
+                options: ProcessOptions::default()
             }
         );
         assert_eq!(
@@ -386,7 +400,8 @@ mod tests {
                     echo: EchoChoice::Medio,
                     character: CharacterChoice::Radio,
                     volume: VolumeChoice::Emision
-                }
+                },
+                options: ProcessOptions::default()
             }
         );
     }
@@ -406,6 +421,24 @@ mod tests {
         assert!(Command::parse(&["process", "in.wav"])
             .unwrap_err()
             .contains("falta el archivo de salida"));
+    }
+
+    #[test]
+    fn a_program_asks_for_json_and_may_ask_to_replace() {
+        let Command::Process { options, .. } =
+            Command::parse(&["process", "Toma", "--json", "--replace"]).unwrap()
+        else {
+            panic!("a process command");
+        };
+        assert_eq!(
+            options,
+            ProcessOptions {
+                replace: true,
+                json: true,
+                folder: Some("Toma".into())
+            }
+        );
+        assert!(HELP.contains("--json") && HELP.contains("--replace"));
     }
 
     #[test]

@@ -10,6 +10,7 @@ use dictifex_domain::ports::Exporter;
 struct State {
     written: Vec<(PathBuf, usize)>,
     fail_next: Option<String>,
+    existing: Vec<PathBuf>,
 }
 
 #[derive(Clone, Default)]
@@ -21,12 +22,25 @@ impl FakeExporter {
         self.0.lock().unwrap().written.clone()
     }
 
+    /// A file that is already there.
+    pub fn there_is(&self, path: &str) {
+        self.0.lock().unwrap().existing.push(PathBuf::from(path));
+    }
+
     pub fn fail_next(&self, message: &str) {
         self.0.lock().unwrap().fail_next = Some(message.to_string());
     }
 }
 
 impl Exporter for FakeExporter {
+    fn exists(&self, path: &Path) -> bool {
+        self.0.lock().unwrap().existing.iter().any(|p| p == path)
+    }
+
+    fn same_file(&self, a: &Path, b: &Path) -> bool {
+        a == b
+    }
+
     fn write(&mut self, path: &Path, audio: &Audio) -> Result<(), String> {
         let mut state = self.0.lock().unwrap();
         if let Some(message) = state.fail_next.take() {
