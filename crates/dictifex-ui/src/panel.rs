@@ -4,10 +4,13 @@ use dictifex_domain::action::Action;
 use dictifex_domain::model::{Model, TakeRow};
 use dictifex_domain::texts::{accessible, app, panel};
 use dictifex_domain::timecode;
+use fx_ui::arena::{active_bar, Field, IconButton, IconKind, ListRow, State};
 use fx_ui::draw::{Align, Rect};
+use fx_ui::shell::{SidePanel, SideWidth};
+use fx_ui::tokens::scale;
 
-use crate::focus::{order, FocusKey};
-use crate::frame::Painter;
+use crate::focus::{order, state_of, FocusKey};
+use crate::frame::{Painter, Target};
 use crate::icons;
 use crate::tokens::{self};
 
@@ -15,127 +18,153 @@ pub(crate) fn draw(p: &mut Painter<'_>, model: &Model) {
     if !model.panel_open {
         return;
     }
-    let pal = p.pal();
     let (w, top) = (p.rem(tokens::PANEL_W), p.rem(tokens::HEADER_H));
-    let area = Rect::new(p.cx.size.0 - w, top, w, p.cx.size.1 - top);
-    p.fill(area, pal.panel);
+    let slot = Rect::new(p.cx.size.0 - w, top, w, p.cx.size.1 - top);
+    let content = frame_of_the_panel(p, slot);
     let pad = p.rem(2.0);
-    let heading = Rect::new(area.x + pad, area.y + p.rem(1.0), w / 2, p.rem(3.0));
-    p.text(
-        heading,
-        Align::Start,
-        app::TAKES_UPPER,
-        tokens::TITLE,
-        pal.text,
-    );
-    let close = Rect::new(
-        area.right() - pad - p.px(tokens::ICON),
-        heading.y,
-        p.px(tokens::ICON),
-        heading.h,
-    );
-    let color = if p.hovered(close) {
-        pal.text.mix(pal.panel, 0.75)
-    } else {
-        pal.text
-    };
-    p.icon(close, icons::CHEVRONS_RIGHT, tokens::ICON, color);
-    p.act(close, Action::TogglePanel);
-    let key = FocusKey::ClosePanel;
-    p.focusable(key, close, (order::CLOSE_PANEL, 0), Some(pal.text));
-    let _ = accessible::HIDE_TAKES;
     let foot_h = p.rem(5.0);
     let foot = Rect::new(
-        area.x + pad,
-        area.bottom() - foot_h - p.rem(1.0),
+        slot.x + pad,
+        slot.bottom() - foot_h - p.rem(1.0),
         w - 2 * pad,
         foot_h,
     );
+    let color = p.pal().text_secondary;
     let lines = p.lines_in(foot.h, tokens::DATA);
-    p.paragraph(foot, panel::FOOT, tokens::DATA, pal.text_secondary, lines);
-    rows(p, model, area, foot.y);
+    p.paragraph(foot, panel::FOOT, tokens::DATA, color, lines);
+    rows(p, model, content, foot.y);
 }
 
-fn rows(p: &mut Painter<'_>, model: &Model, area: Rect, limit: i32) {
-    let (row_h, gap) = (p.rem(tokens::ROW_H), p.rem(0.5));
-    let mut y = area.y + p.rem(5.0);
+/// The kit's panel with its heading and the button that hides it; returns where the rows go.
+fn frame_of_the_panel(p: &mut Painter<'_>, slot: Rect) -> Rect {
+    let theme = p.theme();
+    // Where the kit puts the button, to know whether the pointer or the keyboard is on it.
+    let side = theme.px(scale::HEIGHT_STATUS);
+    let close = Rect::new(
+        slot.right() - theme.px(scale::SPACE_2) - side,
+        slot.y + (theme.px(scale::HEIGHT_MEDIUM) - side) / 2,
+        side,
+        side,
+    );
+    let key = FocusKey::ClosePanel;
+    let state = state_of(p.cx, &key, close, true);
+    p.focusable(key, close, (order::CLOSE_PANEL, 0), None);
+    let kit = SidePanel {
+        title: app::TAKES_UPPER,
+        hide_name: accessible::HIDE_TAKES,
+        width: SideWidth::Px(slot.w),
+        target: Target::Do(Action::TogglePanel),
+    };
+    kit.draw(&mut p.frame, p.cx.measure, &theme, slot, state)
+}
+
+fn rows(p: &mut Painter<'_>, model: &Model, content: Rect, limit: i32) {
+    let row_h = ListRow::<Target>::height(&p.theme(), false);
+    let gap = p.rem(0.5);
+    let mut y = content.y;
     for take in &model.takes {
         if y + row_h > limit {
             break;
         }
-        row(p, model, take, Rect::new(area.x, y, area.w, row_h));
+        row(p, model, take, Rect::new(content.x, y, content.w, row_h));
         y += row_h + gap;
     }
 }
 
 fn row(p: &mut Painter<'_>, model: &Model, take: &TakeRow, area: Rect) {
-    let pal = p.pal();
     let open = model.open.as_ref().is_some_and(|o| o.id == take.id);
+    if model.confirm_delete == Some(take.id) {
+        own_row(p, take, area, open);
+        confirm(p, take, area);
+    } else if model.renaming.as_ref().is_some_and(|r| r.id == take.id) {
+        own_row(p, take, area, open);
+        rename(p, model, area);
+    } else {
+        normal(p, take, area, open);
+    }
+}
+
+/// The background of a row that Dictifex fills itself, like the kit's row.
+fn own_row(p: &mut Painter<'_>, take: &TakeRow, area: Rect, open: bool) {
+    let pal = p.pal();
+    p.fill(area, if open { pal.panel2 } else { pal.panel });
     if open {
-        p.fill(area, pal.panel2);
-        let bar = p.px(tokens::STROKE_MARK);
-        p.fill(
-            Rect::new(area.x, area.bottom() - bar, area.w, bar),
-            pal.accent_text,
-        );
-    } else if p.hovered(area) {
-        p.fill(area, pal.panel2.mix(pal.panel, 0.5));
+        let theme = p.theme();
+        active_bar(&mut p.frame.list, area, &theme);
     }
     p.act(area, Action::OpenTake(take.id));
     let key = FocusKey::Do(Action::OpenTake(take.id));
     p.focusable(key, area, (order::ROWS, 0), Some(pal.text));
-    let pad = p.rem(2.0);
-    let line = p.rem(1.75);
-    let name_area = Rect::new(area.x + pad, area.y + p.rem(0.5), area.w - 2 * pad, line);
-    let status_area = Rect::new(area.x + pad, area.y + p.rem(2.75), area.w - 2 * pad, line);
-    if model.confirm_delete == Some(take.id) {
-        confirm(p, take, name_area, status_area);
-    } else if model.renaming.as_ref().is_some_and(|r| r.id == take.id) {
-        rename(p, model, name_area, status_area);
-    } else {
-        normal(p, take, area, name_area, status_area);
+}
+
+fn normal(p: &mut Painter<'_>, take: &TakeRow, area: Rect, open: bool) {
+    let key = FocusKey::Do(Action::OpenTake(take.id));
+    let state = state_of(p.cx, &key, area, true);
+    p.focusable(key, area, (order::ROWS, 0), None);
+    let duration = timecode::short(take.duration_samples, 48_000);
+    let status = take.status.text();
+    let kit = ListRow {
+        name: &take.name,
+        detail: Some(&status),
+        // Under the pointer the buttons of the row take the place of the duration.
+        trailing: (!state.hover).then_some(duration.as_str()),
+        icon: None,
+        current: open,
+        dense: false,
+        target: Target::Do(Action::OpenTake(take.id)),
+    };
+    let theme = p.theme();
+    kit.draw(&mut p.frame, p.cx.measure, &theme, area, state);
+    if state.hover {
+        row_buttons(p, take, area);
     }
 }
 
-fn normal(p: &mut Painter<'_>, take: &TakeRow, area: Rect, name: Rect, status: Rect) {
-    let pal = p.pal();
-    p.text(
-        name,
-        Align::Start,
-        &take.name,
-        tokens::BODY_STRONG,
-        pal.text,
+fn row_buttons(p: &mut Painter<'_>, take: &TakeRow, area: Rect) {
+    let theme = p.theme();
+    let side = theme.px(scale::HEIGHT_STATUS);
+    let y = area.y + (area.h - side) / 2;
+    let trash = Rect::new(
+        area.right() - theme.px(scale::SPACE_1) - side,
+        y,
+        side,
+        side,
     );
-    p.text(
-        status,
-        Align::Start,
-        &take.status.text(),
-        tokens::DATA,
-        pal.text,
-    );
-    if p.hovered(area) {
-        let side = p.rem(2.5);
-        let trash = Rect::new(name.right() - side, name.y - p.rem(0.25), side, side);
-        let pencil = Rect::new(trash.x - side, trash.y, side, side);
-        p.icon(pencil, icons::PENCIL, tokens::ICON, pal.text);
-        p.icon(trash, icons::TRASH, tokens::ICON, pal.text);
-        p.act(pencil, Action::StartRename(take.id));
-        p.act(trash, Action::AskDelete(take.id));
-        let _ = (accessible::RENAME, accessible::DELETE);
-    } else {
-        let duration = timecode::short(take.duration_samples, 48_000);
-        p.text(
+    let pencil = Rect::new(trash.x - side, y, side, side);
+    let buttons = [
+        (
+            pencil,
+            icons::PENCIL,
+            accessible::RENAME,
+            Action::StartRename(take.id),
+        ),
+        (
+            trash,
+            icons::TRASH,
+            accessible::DELETE,
+            Action::AskDelete(take.id),
+        ),
+    ];
+    for (spot, glyph, name, action) in buttons {
+        let state = if p.hovered(spot) {
+            State::HOVER
+        } else {
+            State::IDLE
+        };
+        let kit = IconButton {
+            kind: IconKind::App(glyph),
             name,
-            Align::End,
-            &duration,
-            tokens::DATA.tabular(),
-            pal.text,
-        );
+            target: Target::Do(action),
+        };
+        kit.draw(&mut p.frame, p.cx.measure, &theme, spot, state);
     }
 }
 
-fn confirm(p: &mut Painter<'_>, take: &TakeRow, name: Rect, status: Rect) {
+fn confirm(p: &mut Painter<'_>, take: &TakeRow, area: Rect) {
     let pal = p.pal();
+    let (x, w) = (area.x + p.rem(2.0), area.w - p.rem(4.0));
+    let name = Rect::new(x, area.y + p.rem(0.25), w, p.rem(1.5));
+    let status = Rect::new(x, area.y + p.rem(1.75), w, p.rem(1.75));
     p.text(
         name,
         Align::Start,
@@ -179,20 +208,34 @@ fn confirm(p: &mut Painter<'_>, take: &TakeRow, name: Rect, status: Rect) {
     );
 }
 
-fn rename(p: &mut Painter<'_>, model: &Model, name: Rect, status: Rect) {
-    let pal = p.pal();
-    let field = Rect::new(name.x, name.y, name.w, name.h);
-    p.fill(field, pal.panel);
-    p.outline(field, pal.border);
-    let typed = format!("{}|", p.cx.ui.rename_text);
-    p.text(
-        field.inset(p.px(4.0)),
-        Align::Start,
-        &typed,
-        tokens::BODY_STRONG,
-        pal.text,
+fn rename(p: &mut Painter<'_>, model: &Model, area: Rect) {
+    let theme = p.theme();
+    let error = model.renaming.as_ref().and_then(|r| r.error.as_ref());
+    let kit = Field {
+        label: None,
+        name: accessible::RENAME,
+        value: &p.cx.ui.rename_text,
+        placeholder: "",
+        search: false,
+        caret: Some(p.cx.ui.rename_text.len()),
+        target: Target::Nothing,
+    };
+    let (x, w, h) = (area.x + p.rem(2.0), area.w - p.rem(4.0), kit.height(&theme));
+    // Centred in the row, or at its top to leave room for what is wrong with the name.
+    let y = match error {
+        Some(_) => area.y,
+        None => area.y + (area.h - h) / 2,
+    };
+    kit.draw(
+        &mut p.frame,
+        p.cx.measure,
+        &theme,
+        Rect::new(x, y, w, h),
+        State::IDLE,
     );
-    if let Some(error) = model.renaming.as_ref().and_then(|r| r.error.as_ref()) {
-        p.text(status, Align::Start, error, tokens::DATA, pal.warning_text);
+    if let Some(error) = error {
+        let line = Rect::new(x, y + h, w, area.bottom() - y - h);
+        let color = p.pal().warning_text;
+        p.text(line, Align::Start, error, tokens::DATA, color);
     }
 }

@@ -396,3 +396,17 @@ fn the_zones_of_the_meter_are_the_ones_of_the_design() {
     assert!(all[18..22].iter().all(|c| *c == DARK.fault), "orange");
     assert!(all[22..].iter().all(|c| *c == DARK.rec_dot), "red");
 }
+
+#[test]
+fn the_keyboard_is_where_the_kit_draws_the_button_that_hides_the_takes() {
+    let f = frame(&editing(), &UiState::default());
+    let item = f
+        .focusables
+        .iter()
+        .find(|i| i.key == crate::FocusKey::ClosePanel)
+        .unwrap();
+    assert!(f
+        .hits
+        .iter()
+        .any(|h| h.area == item.area && h.target == Target::Do(Action::TogglePanel)));
+}

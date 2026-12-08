@@ -228,12 +228,6 @@ impl<'a> Painter<'a> {
     pub fn act(&mut self, area: Rect, action: Action) {
         self.hit(area, Target::Do(action));
     }
-
-    /// A rectangle with a 2 px outline inside it (V5).
-    pub fn outline(&mut self, area: Rect, color: Rgba) {
-        let thickness = self.px(tokens::STROKE_FIELD);
-        self.frame.list.outline(area, thickness, color);
-    }
 }
 
 /// The whole interface for this model.
