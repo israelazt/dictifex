@@ -1,5 +1,15 @@
 # Cambios
 
+## Sin publicar
+
+La interfaz usa Fexarium Kit, la misma de toda la familia.
+
+- **Cabecera** con el logo de Dictifex. El proyecto y el formato van juntos a la derecha, y el botón de las tomas es solo un icono.
+- **Panel de tomas** con filas más bajas y la duración a la derecha.
+- **Botones del pie, opciones, deslizador, medidor, lista de micrófonos y avisos** con el aspecto común. Los iconos quedan centrados en su sitio.
+- En una ventana estrecha los botones del pie se quedan sin icono para que su nombre se lea entero.
+- El programa pesa 128 KB menos.
+
 ## 0.1.0
 
 La primera versión: grabar, limpiar y exportar la voz.

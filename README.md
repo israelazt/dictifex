@@ -2,6 +2,8 @@
 
 Graba tu voz, limpia el ruido y deja el volumen listo para publicar. Es una app de Windows para quien hace voz en off, podcasts o vídeos y no quiere aprender un editor de audio: grabas, eliges cuánto ruido quitar y a qué volumen la quieres, y exportas un WAV.
 
+La interfaz está hecha con [Fexarium Kit](https://github.com/israelazt/fexarium-kit), la misma de toda la familia.
+
 ## Instalar
 
 Con [Fexarium](https://github.com/israelazt/fexarium), el instalador de la familia:

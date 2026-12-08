@@ -8,8 +8,8 @@ Creada el 2026-12-05 con la arquitectura Fexarium (la de Luminifex/dockview y Pu
 |---|---|---|---|
 | `dictifex-domain` | El **qué** | Datos y reglas puras, los textos, los informes (`to_text`, `to_json`), los **puertos** (traits) y el log | Windows, disco, red, hilos, reloj |
 | `dictifex-dsp` | El **procesado** de audio | Quitar ruido y eco, carácter de voz, sonoridad y limitador: funciones sobre muestras | Windows, disco, hilos, conocer `domain` o la app |
-| `dictifex-ui` | La **vista** | Del `Model` a una lista de dibujo y a los sitios donde se puede pulsar; el teclado y el foco | Windows, dibujar de verdad, conocer los servicios |
-| `dictifex-platform` | El **cómo** en Windows | Adaptadores que implementan los puertos. Lo que decodifica bytes del sistema es código portable con tests | Conocer la app |
+| `dictifex-ui` | La **vista** | Del `Model` a una lista de dibujo y a los sitios donde se puede pulsar; el teclado y el foco. Los componentes, los colores y las letras son de `fx-ui` (Fexarium Kit) | Windows, dibujar de verdad, conocer los servicios |
+| `dictifex-platform` | El **cómo** en Windows | Adaptadores que implementan los puertos. Lo que decodifica bytes del sistema es código portable con tests. La ventana la pinta `fx-win` (Fexarium Kit) | Conocer la app |
 | `dictifex-app` | El **cuándo** | Los servicios y las órdenes (`Command`), solo contra puertos; se prueban con dobles | Windows, la plataforma |
 | `dictifex` (binario) | La **raíz de composición** | Crea los adaptadores reales, se los da a `app`, imprime o dibuja | Lógica |
 
@@ -23,6 +23,8 @@ Creada el 2026-12-05 con la arquitectura Fexarium (la de Luminifex/dockview y Pu
      v                        v                      │
   dictifex-dsp          dictifex-domain <────────────┘
   (rustfft, ebur128)
+
+  Fexarium Kit (por etiqueta git):  fx-ui <── dictifex-ui    fx-win <── dictifex-platform
 ```
 
 Las flechas solo van hacia abajo. `app`, `ui` y `platform` no se ven entre sí. `dsp` no conoce `domain`: son funciones sobre muestras, y solo `app` las usa.
@@ -34,6 +36,7 @@ Las flechas solo van hacia abajo. `app`, `ui` y `platform` no se ven entre sí. 
 3. Guardas (`crates/dictifex-domain/tests/architecture.rs`): dependencias permitidas por crate, ninguna fuente de más de 400 líneas (1000 en `tests.rs`), nada de `println!` salvo excepciones con su motivo, y `unsafe` solo en `platform`.
 4. Errores: `Result<_, String>` a través de los puertos; lo que el usuario debe saber sale en la salida de la orden; lo demás, a `log_info!`/`log_warn!`/`log_error!`.
 5. Portátil: el crate `windows` solo en `platform`; fuera de Windows el binario dice que aún no tiene adaptadores.
+6. Los colores y las medidas propias van solo en `crates/dictifex-ui/src/tokens.rs`; lo comprueba `tokens_are_the_only_source` con la guarda del kit. Lo demás sale de `fx_ui::tokens`.
 
 ## Dónde va cada cosa
 
@@ -50,4 +53,5 @@ Las flechas solo van hacia abajo. `app`, `ui` y `platform` no se ven entre sí. 
 
 - [x] Esqueleto, guardas, log, puerto de ejemplo (`Clock`) y orden de ejemplo (`status`).
 - [x] Versión 0.1.0: grabar, editar (ruido, eco, carácter, volumen), exportar, ventana propia con teclado y foco, y órdenes de consola.
+- [x] La interfaz usa Fexarium Kit 0.1.0: contrato de dibujo, tokens, fuentes, pintor y componentes (`docs/KIT_PLAN.md`; en la rama `fx-kit`).
 - Para qué se hizo cada cosa: `CHANGELOG.md`. Las decisiones y su porqué: `docs/PLAN.md`.
