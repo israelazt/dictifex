@@ -1,9 +1,9 @@
 //! The level card of the record mode: the meter, its status and the input volume slider.
 
-use dictifex_domain::draw::{Align, Rect};
 use dictifex_domain::meter::{meter_status, zone, MeterStatus, MeterZone};
 use dictifex_domain::model::Model;
 use dictifex_domain::texts::record;
+use fx_ui::draw::{Align, Rect};
 
 use crate::focus::{order, FocusKey};
 use crate::frame::{Painter, Target};
@@ -83,7 +83,13 @@ fn level_slider(p: &mut Painter<'_>, model: &Model, row: Rect) {
     let usable = model.recording.is_none();
     slider_knob(p, track, level, usable);
     let text = format!("{} %", (level * 100.0).round());
-    p.text(percent, Align::Start, &text, tokens::DATA, pal.text);
+    p.text(
+        percent,
+        Align::Start,
+        &text,
+        tokens::DATA.tabular(),
+        pal.text,
+    );
     if usable {
         let reach = Rect::new(
             track.x - p.rem(0.5),

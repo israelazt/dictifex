@@ -4,11 +4,11 @@
 use dictifex_domain::action::Action;
 use dictifex_domain::audio::SampleRange;
 use dictifex_domain::choices::NoiseChoice;
-use dictifex_domain::draw::{Align, Rect};
 use dictifex_domain::model::{Model, OpenView};
 use dictifex_domain::modes::{Listen, Mode};
 use dictifex_domain::texts::{app, edit, record};
 use dictifex_domain::timecode;
+use fx_ui::draw::{Align, Rect};
 
 use crate::cards::{self, Choice};
 use crate::focus::{order, FocusKey, GROUP_LISTEN, GROUP_MICS};
@@ -90,7 +90,14 @@ fn titles(p: &mut Painter<'_>, l: &Layout, title: &str, subtitle: &str) {
     let pal = p.pal();
     let w = (l.x1 - l.x0) / 2;
     let title_area = Rect::new(l.x0, l.title_y, w, p.rem(3.0));
-    p.text(title_area, Align::Start, title, tokens::ACTION, pal.text);
+    // The clock of a recording keeps its width while it counts.
+    p.text(
+        title_area,
+        Align::Start,
+        title,
+        tokens::ACTION.tabular(),
+        pal.text,
+    );
     let sub = Rect::new(l.x0, l.title_y + p.rem(3.25), w, p.rem(1.75));
     p.text(
         sub,

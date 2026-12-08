@@ -2,16 +2,16 @@ use std::sync::Arc;
 
 use dictifex_domain::action::Action;
 use dictifex_domain::audio::SampleRange;
-use dictifex_domain::draw::{Draw, DrawList, Font, Measure, Metrics};
 use dictifex_domain::model::{Model, OpenView, TakeRow};
 use dictifex_domain::modes::Mode;
 use dictifex_domain::peaks::Peaks;
 use dictifex_domain::ports::MicInfo;
 use dictifex_domain::take::TakeStatus;
+use fx_ui::draw::{Draw, DrawList, Font, Measure, Metrics};
 
 use crate::tokens::{DARK, DICTIFEX_DARK};
 use crate::{seek_sample, slider_level, view, Ctx, Frame, Target, UiState};
-use dictifex_domain::draw::Rect;
+use fx_ui::draw::Rect;
 
 pub(crate) struct Ruler;
 

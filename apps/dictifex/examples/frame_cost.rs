@@ -13,14 +13,15 @@ fn main() {
     use std::time::Instant;
 
     const FRAMES: usize = 200;
-    let fonts = dictifex_platform::Fonts::new().expect("fonts");
+    let painter =
+        dictifex_platform::Painter::offscreen(Some(dictifex_platform::LUCIDE)).expect("painter");
     let (model, ui) = scenes::scene("editar").expect("scene");
     let cx = Ctx {
         size: (2880, 1620),
         scale: 2.0,
         palette: &tokens::DARK,
         own: &tokens::DICTIFEX_DARK,
-        measure: &fonts,
+        measure: &painter,
         ui: &ui,
     };
     let mut micros: Vec<u128> = (0..FRAMES)

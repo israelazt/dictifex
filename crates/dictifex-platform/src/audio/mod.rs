@@ -15,7 +15,6 @@ mod player;
 #[cfg(windows)]
 pub use capture::WasapiCapture;
 #[cfg(windows)]
-pub(crate) use com::ComThread;
 #[cfg(windows)]
 pub use mic_level::WasapiMicLevel;
 #[cfg(windows)]

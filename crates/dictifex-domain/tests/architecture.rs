@@ -63,18 +63,16 @@ fn each_crate_depends_only_on_what_the_layers_allow() {
     // crate -> every dependency it may have. Dependencies go only downward:
     // domain <- platform, app <- the binary. A new one is added here with a reason.
     let allowed: [(&str, &[&str]); 6] = [
-        ("dictifex-domain", &["serde", "serde_json", "fx-draw"]),
+        ("dictifex-domain", &["serde", "serde_json"]),
         // platform: `hound` reads and writes WAV, `serde_json` the project and the settings (D14 bis).
         (
             "dictifex-platform",
             &[
                 "dictifex-domain",
                 "windows",
-                "windows-numerics",
                 "hound",
                 "serde_json",
                 "fx-win",
-                "fx-assets",
             ],
         ),
         ("dictifex-dsp", &["rustfft", "ebur128"]),

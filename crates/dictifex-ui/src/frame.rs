@@ -1,8 +1,8 @@
 //! The frame: what is drawn and what can be clicked, built from the model.
 
 use dictifex_domain::action::Action;
-use dictifex_domain::draw::{Align, DrawList, Measure, Rect, Rgba, TextRun};
 use dictifex_domain::model::Model;
+use fx_ui::draw::{Align, DrawList, Measure, Rect, Rgba, TextRun};
 
 use crate::focus::{draw_ring, FocusKey, Focusable};
 use crate::tokens::{self, DictifexPalette, Palette, TextStyle};
@@ -168,6 +168,18 @@ impl<'a> Painter<'a> {
         } else {
             self.list.text(area, text, run);
         }
+    }
+
+    /// A text of up to `max` lines, broken at words.
+    pub fn paragraph(&mut self, area: Rect, text: &str, style: TextStyle, color: Rgba, max: u8) {
+        let line = style.line_height(self.cx.scale) as u16;
+        let run = TextRun::new(style.font(self.cx.scale), color).wrap(line, max);
+        self.list.text(area, text, run);
+    }
+
+    /// How many lines of `style` fit in `height`, one at least.
+    pub fn lines_in(&self, height: i32, style: TextStyle) -> u8 {
+        (height / style.line_height(self.cx.scale).max(1)).clamp(1, 8) as u8
     }
 
     pub fn width(&self, text: &str, style: TextStyle) -> i32 {

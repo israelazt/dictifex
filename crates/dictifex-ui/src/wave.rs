@@ -1,9 +1,9 @@
 //! The waveform card: the time ruler, the bars, the noise sample and the head (V12, V13, V14).
 
-use dictifex_domain::draw::{Align, Rect, Rgba};
 use dictifex_domain::peaks::bar_count;
 use dictifex_domain::texts::edit;
 use dictifex_domain::timecode;
+use fx_ui::draw::{Align, Rect, Rgba};
 
 use crate::frame::{Painter, Target};
 use crate::tokens;
@@ -94,7 +94,7 @@ fn ruler(p: &mut Painter<'_>, card: Rect, area: Rect, spec: &WaveSpec) {
     let mut mark = 0_u32;
     while f64::from(mark) <= seconds {
         let label = timecode::short(u64::from(mark) * u64::from(spec.rate), spec.rate);
-        let w = p.width(&label, tokens::DATA) + 4;
+        let w = p.width(&label, tokens::DATA.tabular()) + 4;
         let center = area.x + (f64::from(mark) / seconds * f64::from(area.w)) as i32;
         let (x, align) = if mark == 0 {
             (card.x + edge, Align::Start)
@@ -107,7 +107,7 @@ fn ruler(p: &mut Painter<'_>, card: Rect, area: Rect, spec: &WaveSpec) {
             Rect::new(x, card.y, w, h),
             align,
             &label,
-            tokens::DATA,
+            tokens::DATA.tabular(),
             pal.text_secondary,
         );
         mark += step;

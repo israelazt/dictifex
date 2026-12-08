@@ -285,7 +285,6 @@ dependencies = [
 name = "dictifex-domain"
 version = "0.1.0"
 dependencies = [
- "fx-draw",
  "serde",
  "serde_json",
 ]
@@ -308,7 +307,6 @@ dependencies = [
  "hound",
  "serde_json",
  "windows",
- "windows-numerics",
 ]
 
 [[package]]

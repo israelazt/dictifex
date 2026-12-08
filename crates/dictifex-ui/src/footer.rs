@@ -2,11 +2,11 @@
 
 use dictifex_domain::action::Action;
 use dictifex_domain::choices::footer_summary;
-use dictifex_domain::draw::{Align, Rect, Rgba};
 use dictifex_domain::model::Model;
 use dictifex_domain::modes::Mode;
 use dictifex_domain::texts::{edit, record};
 use dictifex_domain::timecode;
+use fx_ui::draw::{Align, Rect, Rgba};
 
 use crate::focus::{order, FocusKey};
 use crate::frame::Painter;
@@ -159,7 +159,7 @@ fn draw_summary(p: &mut Painter<'_>, area: Rect, foot: &Foot, model: &Model) {
     let title = Rect::new(area.x + pad, area.y + p.rem(0.5), inner_w, title_h);
     // Two lines are allowed; a longer summary goes down a size.
     let style = p.fit(&foot.summary, tokens::SUMMARY, 2 * inner_w - p.rem(2.0));
-    p.text(title, Align::Start, &foot.summary, style, pal.text);
+    p.paragraph(title, &foot.summary, style, pal.text, 2);
     let hint = Rect::new(
         area.x + pad,
         area.bottom() - hint_h - p.rem(0.5),

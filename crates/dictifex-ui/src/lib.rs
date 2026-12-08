@@ -21,6 +21,7 @@ pub mod tokens;
 
 pub use focus::FocusKey;
 pub use frame::{seek_sample, slider_level, view, Ctx, Frame, Hit, Target, UiState, WindowButton};
+pub use fx_ui::draw::Rect;
 
 #[cfg(test)]
 mod keys_tests;

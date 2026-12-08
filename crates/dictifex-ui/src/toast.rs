@@ -1,7 +1,7 @@
 //! The short notice (V15): centred, 6rem from the top, `texto` background and `panel` letters.
 
-use dictifex_domain::draw::{Align, Rect};
 use dictifex_domain::model::Model;
+use fx_ui::draw::{Align, Rect};
 
 use crate::frame::Painter;
 use crate::tokens;

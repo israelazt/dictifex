@@ -13,22 +13,17 @@ workspace = true
 dictifex-domain = { path = "../dictifex-domain" }
 hound.workspace = true
 serde_json.workspace = true
-# The fonts of Fexarium Kit, until the painter is the kit's too.
+
+[dev-dependencies]
+# The list of icons the kit draws, for the test of the cut font.
 fx-assets.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 # The Windows painter of Fexarium Kit.
 fx-win.workspace = true
-# The `Vector2` of a Direct2D ellipse (the types of the `windows` family).
-windows-numerics = "0.3"
 windows = { workspace = true, features = [
     "Win32_Devices_FunctionDiscovery",
     "Win32_Foundation",
-    "Win32_Graphics_Direct2D",
-    "Win32_Graphics_Direct2D_Common",
-    "Win32_Graphics_DirectWrite",
-    "Win32_Graphics_Dxgi_Common",
-    "Win32_Graphics_Imaging",
     "Win32_Media_Audio",
     "Win32_Media_Audio_Endpoints",
     "Win32_Media_Multimedia",

@@ -16,8 +16,6 @@ mod log_console;
 #[cfg(windows)]
 mod log_file;
 #[cfg(windows)]
-mod render;
-#[cfg(windows)]
 mod save_dialog;
 mod store;
 mod take_files;
@@ -31,13 +29,16 @@ pub use clock::SystemClock;
 #[cfg(windows)]
 pub use data_folder::data_folder;
 pub use exporter::HoundExporter;
+/// The painter of Fexarium Kit: it draws the lists of the interface and measures its texts.
+#[cfg(windows)]
+pub use fx_win::{save_png, Painted, Painter};
 #[cfg(windows)]
 pub use local_time::WindowsLocalTime;
 pub use log_console::install_stderr_log;
 #[cfg(windows)]
 pub use log_file::install_file_log;
-#[cfg(windows)]
-pub use render::{snapshot, Fonts, WindowRenderer};
+/// The icon font the painter is given: the icons of the interface and of the kit, cut from Lucide.
+pub const LUCIDE: &[u8] = include_bytes!("../assets/fonts/lucide.ttf");
 #[cfg(windows)]
 pub use save_dialog::WindowsSaveDialog;
 pub use store::JsonProjectStore;

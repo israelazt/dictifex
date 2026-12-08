@@ -2,10 +2,10 @@
 //! and the buttons of the window on the right (V6, V9).
 
 use dictifex_domain::action::Action;
-use dictifex_domain::draw::{Align, Rect};
 use dictifex_domain::model::Model;
 use dictifex_domain::modes::Mode;
 use dictifex_domain::texts::{accessible, app};
+use fx_ui::draw::{Align, Rect};
 
 use crate::focus::{order, FocusKey};
 use crate::frame::{Painter, Target, WindowButton};

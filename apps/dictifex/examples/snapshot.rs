@@ -29,7 +29,8 @@ fn main() {
     let out = after("--out").unwrap_or_else(|| format!("samples/shots/{scene}.png"));
     let (pw, ph) = ((w * scale).round() as i32, (h * scale).round() as i32);
 
-    let fonts = dictifex_platform::Fonts::new().expect("fonts");
+    let mut painter =
+        dictifex_platform::Painter::offscreen(Some(dictifex_platform::LUCIDE)).expect("painter");
     let Some((model, ui)) = scenes::scene(&scene) else {
         eprintln!("unknown scene {scene}: grabar, grabando, editar, editar-sin-silencio");
         std::process::exit(2);
@@ -50,18 +51,25 @@ fn main() {
         scale,
         palette,
         own,
-        measure: &fonts,
+        measure: &painter,
         ui: &ui,
     };
     let frame = view(&model, &cx);
-    let pixels =
-        dictifex_platform::snapshot(&frame.list, pw as u32, ph as u32, &fonts).expect("snapshot");
-    let png = dictifex_domain::png::encode(pw as u32, ph as u32, &pixels).expect("png");
-    if let Some(folder) = std::path::Path::new(&out).parent() {
+    let pixels = painter
+        .snapshot(&frame.list, pw as u32, ph as u32, palette.background)
+        .expect("snapshot");
+    save(&out, &pixels, (pw as u32, ph as u32));
+    println!("{out}: {pw}x{ph}, {} draws", frame.list.items().count());
+}
+
+/// The pixels as a PNG, making its folder.
+#[cfg(windows)]
+fn save(out: &str, pixels: &[u8], (width, height): (u32, u32)) {
+    let path = std::path::Path::new(out);
+    if let Some(folder) = path.parent() {
         std::fs::create_dir_all(folder).expect("folder");
     }
-    std::fs::write(&out, png).expect("write");
-    println!("{out}: {pw}x{ph}, {} draws", frame.list.items().count());
+    dictifex_platform::save_png(path, pixels, width, height).expect("png");
 }
 
 #[cfg(not(windows))]

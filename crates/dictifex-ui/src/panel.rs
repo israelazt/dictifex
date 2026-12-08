@@ -1,10 +1,10 @@
 //! The takes panel: the list, the buttons of each row, renaming and confirming a delete (P4–P6).
 
 use dictifex_domain::action::Action;
-use dictifex_domain::draw::{Align, Rect};
 use dictifex_domain::model::{Model, TakeRow};
 use dictifex_domain::texts::{accessible, app, panel};
 use dictifex_domain::timecode;
+use fx_ui::draw::{Align, Rect};
 
 use crate::focus::{order, FocusKey};
 use crate::frame::Painter;
@@ -51,13 +51,8 @@ pub(crate) fn draw(p: &mut Painter<'_>, model: &Model) {
         w - 2 * pad,
         foot_h,
     );
-    p.text(
-        foot,
-        Align::Start,
-        panel::FOOT,
-        tokens::DATA,
-        pal.text_secondary,
-    );
+    let lines = p.lines_in(foot.h, tokens::DATA);
+    p.paragraph(foot, panel::FOOT, tokens::DATA, pal.text_secondary, lines);
     rows(p, model, area, foot.y);
 }
 
@@ -129,7 +124,13 @@ fn normal(p: &mut Painter<'_>, take: &TakeRow, area: Rect, name: Rect, status: R
         let _ = (accessible::RENAME, accessible::DELETE);
     } else {
         let duration = timecode::short(take.duration_samples, 48_000);
-        p.text(name, Align::End, &duration, tokens::DATA, pal.text);
+        p.text(
+            name,
+            Align::End,
+            &duration,
+            tokens::DATA.tabular(),
+            pal.text,
+        );
     }
 }
 

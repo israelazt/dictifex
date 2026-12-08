@@ -3,10 +3,10 @@
 
 use dictifex_domain::action::Action;
 use dictifex_domain::choices::{CharacterChoice, EchoChoice, NoiseChoice, VolumeChoice};
-use dictifex_domain::draw::{Align, Rect, Rgba};
 use dictifex_domain::model::Model;
 use dictifex_domain::texts::edit;
 use dictifex_domain::timecode;
+use fx_ui::draw::{Align, Rect, Rgba};
 
 use crate::focus::{order, FocusKey};
 use crate::frame::Painter;
@@ -223,5 +223,6 @@ fn explanation(p: &mut Painter<'_>, card: Rect, text: &str, color: Rgba) {
         card.w - 2 * pad,
         card.bottom() - y - p.rem(0.5),
     );
-    p.text(area, Align::Start, text, tokens::DATA, color);
+    let lines = p.lines_in(area.h, tokens::DATA);
+    p.paragraph(area, text, tokens::DATA, color, lines);
 }

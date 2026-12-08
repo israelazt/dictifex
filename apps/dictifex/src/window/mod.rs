@@ -3,28 +3,24 @@
 
 mod input;
 mod keyboard;
+mod paint;
 mod parts;
 
-use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use dictifex_app::core::Core;
 use dictifex_domain::action::Action;
-use dictifex_domain::draw::Rect;
 use dictifex_domain::modes::Mode;
 use dictifex_domain::settings::MIN_WINDOW;
-use dictifex_domain::{log_error, log_info, log_warn};
-use dictifex_platform::{Fonts, WindowRenderer};
-use dictifex_ui::{
-    seek_sample, slider_level, tokens, view, Ctx, Frame, Target, UiState, WindowButton,
-};
+use dictifex_domain::{log_error, log_info};
+use dictifex_platform::Painter;
+use dictifex_ui::{seek_sample, slider_level, Frame, Rect, Target, UiState, WindowButton};
 use winit::application::ApplicationHandler;
 use winit::dpi::{LogicalSize, PhysicalPosition};
 use winit::event::{ElementState, MouseButton, StartCause, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::ModifiersState;
 use winit::platform::windows::WindowAttributesExtWindows;
-use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use winit::window::{CursorIcon, Window, WindowId};
 
 /// How often the core is ticked while something moves: about 30 times a second (V19).
@@ -41,10 +37,8 @@ pub fn run() -> Result<(), String> {
     let core = Core::new(parts::ports()?)?;
     let events = EventLoop::new().map_err(|e| format!("no event loop: {e}"))?;
     events.set_control_flow(ControlFlow::Wait);
-    let fonts = Rc::new(Fonts::new()?);
     let mut app = App {
         core,
-        fonts,
         ui: UiState::default(),
         frame: Frame::default(),
         shown: None,
@@ -67,12 +61,11 @@ pub fn run() -> Result<(), String> {
 
 struct Shown {
     window: Window,
-    renderer: Option<WindowRenderer>,
+    painter: Option<Painter>,
 }
 
 struct App {
     core: Core,
-    fonts: Rc<Fonts>,
     ui: UiState,
     /// The last frame painted: what a click means is read from it.
     frame: Frame,
@@ -88,13 +81,6 @@ struct App {
     last_tick: Instant,
     /// When the last frame was started.
     last_paint: Instant,
-}
-
-fn hwnd(window: &Window) -> Result<isize, String> {
-    match window.window_handle().map(|h| h.as_raw()) {
-        Ok(RawWindowHandle::Win32(handle)) => Ok(handle.hwnd.get()),
-        _ => Err("the window has no Win32 handle".into()),
-    }
 }
 
 impl App {
@@ -133,75 +119,6 @@ impl App {
             || m.processing.is_some()
             || m.loading
             || m.toast.is_some()
-    }
-
-    fn paint(&mut self) {
-        self.last_paint = Instant::now();
-        // What moves by itself is brought up to date right before it is drawn.
-        if self.moving() && self.last_tick.elapsed() >= Duration::from_millis(8) {
-            self.tick();
-        }
-        let moving = self.moving();
-        let Some(shown) = self.shown.as_mut() else {
-            return;
-        };
-        let size = shown.window.inner_size();
-        if size.width == 0 || size.height == 0 {
-            return;
-        }
-        let scale = shown.window.scale_factor() as f32;
-        let cx = Ctx {
-            size: (size.width as i32, size.height as i32),
-            scale,
-            palette: &tokens::DARK,
-            own: &tokens::DICTIFEX_DARK,
-            measure: &*self.fonts,
-            ui: &self.ui,
-        };
-        let started = Instant::now();
-        self.frame = view(self.core.model(), &cx);
-        let viewed = started.elapsed();
-        if shown.renderer.is_none() {
-            match hwnd(&shown.window).and_then(|h| {
-                WindowRenderer::new(h, size.width, size.height, Rc::clone(&self.fonts))
-            }) {
-                Ok(renderer) => shown.renderer = Some(renderer),
-                Err(error) => return log_error!("the window could not be painted: {error}"),
-            }
-        }
-        let Some(renderer) = shown.renderer.as_mut() else {
-            return;
-        };
-        let drawn = renderer.draw(&self.frame.list);
-        let total = started.elapsed();
-        if moving {
-            self.stats.add(total);
-        }
-        if total > Duration::from_millis(40) {
-            log_warn!("slow frame: {viewed:?} building the view, {total:?} in all");
-        }
-        self.after_draw(drawn, (size.width, size.height));
-    }
-
-    /// Counts a frame, or throws the painter away when the system asks for a new one.
-    fn after_draw(&mut self, drawn: Result<(), String>, size: (u32, u32)) {
-        match drawn {
-            Ok(()) => {
-                self.frames += 1;
-                if self.frames == 1 {
-                    log_info!("first frame painted at {}x{}", size.0, size.1);
-                }
-            }
-            Err(error) => {
-                if error != "recreate" {
-                    log_warn!("a frame failed: {error}");
-                }
-                if let Some(shown) = self.shown.as_mut() {
-                    shown.renderer = None;
-                    shown.window.request_redraw();
-                }
-            }
-        }
     }
 
     fn click(&mut self, event_loop: &ActiveEventLoop, x: i32, y: i32) {
@@ -300,7 +217,7 @@ impl ApplicationHandler for App {
                 window.request_redraw();
                 self.shown = Some(Shown {
                     window,
-                    renderer: None,
+                    painter: None,
                 });
             }
             Err(error) => {
@@ -342,9 +259,7 @@ impl ApplicationHandler for App {
             WindowEvent::CloseRequested => self.close(event_loop),
             WindowEvent::RedrawRequested => self.paint(),
             WindowEvent::Resized(size) => {
-                if let Some(renderer) = self.shown.as_mut().and_then(|s| s.renderer.as_mut()) {
-                    let _ = renderer.resize(size.width, size.height);
-                }
+                self.resized(size.width, size.height);
                 self.ui.maximized = self.window().is_some_and(Window::is_maximized);
                 self.redraw();
             }

@@ -2,7 +2,7 @@
 //! (V16), and the ring that shows where the focus is (V18).
 
 use dictifex_domain::action::Action;
-use dictifex_domain::draw::{Rect, Rgba};
+use fx_ui::draw::{Rect, Rgba};
 
 use crate::frame::{Painter, WindowButton};
 use crate::tokens;
