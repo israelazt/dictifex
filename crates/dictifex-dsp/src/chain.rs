@@ -99,7 +99,7 @@ pub fn run(
     };
     let pre_db = reference_gain(&audio, rate)?;
     if pre_db != 0.0 {
-        audio = scaled(&audio, pre_db);
+        scale(&mut audio, pre_db);
     }
     let tone = settings.character.map(Character::tone);
     if let Some(tone) = &tone {
@@ -207,7 +207,7 @@ fn compress(
 /// limiter took the loudness off the target. `pre_db` is what the reference level already
 /// added. Returns the audio, its measure and whether the total gain was capped.
 fn level_and_limit(
-    audio: Vec<f32>,
+    mut audio: Vec<f32>,
     rate: u32,
     target: Target,
     pre_db: f32,
@@ -226,23 +226,26 @@ fn level_and_limit(
     };
     let max_gain_db = MAX_GAIN_DB - pre_db.max(0.0);
     let gain_db = wanted.min(max_gain_db);
-    let leveled = scaled(&audio, gain_db);
+    // In place from here on: a long take has hundreds of megabytes in each copy.
+    scale(&mut audio, gain_db);
     check(cancel)?;
-    let mut output = limit_true_peak(&leveled, rate)?;
+    let mut output = limit_true_peak(&audio, rate)?;
     let mut after = measure(&output, rate)?;
     let missing = target.lufs() - after.integrated_lufs;
     if missing.abs() > LOUDNESS_TOLERANCE && after.integrated_lufs.is_finite() {
         let extra = missing.min(max_gain_db - gain_db).max(-gain_db);
         check(cancel)?;
-        output = limit_true_peak(&scaled(&leveled, extra), rate)?;
+        drop(output);
+        scale(&mut audio, extra);
+        output = limit_true_peak(&audio, rate)?;
         after = measure(&output, rate)?;
     }
     Ok((output, after, pre_db + wanted > MAX_GAIN_DB))
 }
 
-fn scaled(audio: &[f32], gain_db: f32) -> Vec<f32> {
+fn scale(audio: &mut [f32], gain_db: f32) {
     let gain = 10f32.powf(gain_db / 20.0);
-    audio.iter().map(|x| x * gain).collect()
+    audio.iter_mut().for_each(|x| *x *= gain);
 }
 
 /// Limits `audio` and lowers the ceiling by the excess until the true peak is under the maximum.
@@ -255,6 +258,7 @@ fn limit_true_peak(audio: &[f32], rate: u32) -> Result<Vec<f32>, String> {
             break;
         }
         ceiling -= excess;
+        drop(output);
         output = limit(audio, rate, ceiling);
     }
     Ok(output)
@@ -267,6 +271,12 @@ mod tests {
     use crate::testing::{noise, sine};
 
     const RATE: u32 = 48_000;
+
+    fn scaled(audio: &[f32], gain_db: f32) -> Vec<f32> {
+        let mut out = audio.to_vec();
+        scale(&mut out, gain_db);
+        out
+    }
 
     /// A 1 kHz sine that measures `lufs`, with a few loud clicks to give the limiter work.
     fn input_at(lufs: f32) -> Vec<f32> {
