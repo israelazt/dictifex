@@ -3,7 +3,7 @@
 
 use fx_ui::draw::{Rgba, Weight};
 
-pub use fx_ui::tokens::scale::{ICON, ICON_LARGE, STROKE_FIELD, STROKE_MARK};
+pub use fx_ui::tokens::scale::{ICON, STROKE_FIELD, STROKE_MARK};
 pub use fx_ui::tokens::{
     contrast, px, rem, Palette, TextStyle, Theme, ACTION, BODY, BRAND, DARK, DATA, LIGHT, ROW,
     TITLE, WHITE,

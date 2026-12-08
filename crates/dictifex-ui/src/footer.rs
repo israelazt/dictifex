@@ -6,13 +6,14 @@ use dictifex_domain::model::Model;
 use dictifex_domain::modes::Mode;
 use dictifex_domain::texts::{edit, record};
 use dictifex_domain::timecode;
-use fx_ui::draw::{Align, Rect, Rgba};
+use fx_ui::arena::{ActionIcon, ButtonSize, PrimaryAction, SecondaryButton, State};
+use fx_ui::draw::{Align, Rect};
 
-use crate::focus::{order, FocusKey};
-use crate::frame::Painter;
+use crate::focus::{order, state_of, FocusKey};
+use crate::frame::{Painter, Target};
 use crate::icons;
 use crate::stage::foot_top;
-use crate::tokens::{self, TextStyle};
+use crate::tokens;
 
 /// What the foot has in each of its three places.
 struct Foot {
@@ -23,18 +24,10 @@ struct Foot {
 }
 
 struct Button {
-    glyph: char,
+    icon: ActionIcon,
     title: &'static str,
     hint: String,
     action: Option<Action>,
-    /// The record icon has a red disc under its ring, the stop icon a white square (V8).
-    fill: IconFill,
-}
-
-enum IconFill {
-    None,
-    Disc,
-    Square,
 }
 
 pub(crate) fn draw(p: &mut Painter<'_>, model: &Model) {
@@ -62,8 +55,8 @@ pub(crate) fn draw(p: &mut Painter<'_>, model: &Model) {
     let secondary = Rect::new(summary_w + gap, y, secondary_w, h);
     let primary = Rect::new(secondary.right() + gap, y, primary_w, h);
     draw_summary(p, summary, &foot, model);
-    draw_button(p, secondary, &foot.secondary, false, model);
-    draw_button(p, primary, &foot.primary, true, model);
+    draw_secondary(p, secondary, &foot.secondary);
+    draw_primary(p, primary, &foot.primary, model);
 }
 
 fn content(model: &Model) -> Foot {
@@ -72,36 +65,32 @@ fn content(model: &Model) -> Foot {
             summary: record::recording_take(rec.number),
             summary_hint: record::WAV_PLAIN.to_string(),
             secondary: Button {
-                glyph: icons::TRASH,
+                icon: ActionIcon::Glyph(icons::TRASH),
                 title: record::DISCARD,
                 hint: record::DELETES_THIS_TAKE.to_string(),
                 action: Some(Action::DiscardRecording),
-                fill: IconFill::None,
             },
             primary: Button {
-                glyph: icons::SQUARE,
+                icon: ActionIcon::Record,
                 title: record::STOP,
                 hint: record::stop_hint(&timecode::short(rec.elapsed_samples, 48_000)),
                 action: Some(Action::StopRecording),
-                fill: IconFill::Square,
             },
         },
         (Mode::Grabar, None) => Foot {
             summary: record::will_be_saved_as(model.next_number),
             summary_hint: record::WAV_PLAIN.to_string(),
             secondary: Button {
-                glyph: icons::MIC,
+                icon: ActionIcon::Glyph(icons::MIC),
                 title: record::TEST_LEVEL,
                 hint: record::SPEAK_A_FEW_SECONDS.to_string(),
                 action: Some(Action::TestLevel),
-                fill: IconFill::None,
             },
             primary: Button {
-                glyph: icons::CIRCLE,
+                icon: ActionIcon::Record,
                 title: record::RECORD,
                 hint: record::SHORTCUT.to_string(),
                 action: model.mic.as_ref().map(|_| Action::StartRecording),
-                fill: IconFill::Disc,
             },
         },
         (Mode::Editar, _) => edit_foot(model),
@@ -121,11 +110,11 @@ fn edit_foot(model: &Model) -> Foot {
         summary: footer_summary(model.noise, model.echo, model.character, model.volume),
         summary_hint: hint,
         secondary: Button {
-            glyph: if model.playing {
+            icon: ActionIcon::Glyph(if model.playing {
                 icons::PAUSE
             } else {
                 icons::HEADPHONES
-            },
+            }),
             title: if model.playing {
                 edit::PAUSE
             } else {
@@ -133,14 +122,12 @@ fn edit_foot(model: &Model) -> Foot {
             },
             hint: edit::LISTEN_HINT.to_string(),
             action: open.then_some(Action::TogglePlay),
-            fill: IconFill::None,
         },
         primary: Button {
-            glyph: icons::DOWNLOAD,
+            icon: ActionIcon::Glyph(icons::DOWNLOAD),
             title: edit::EXPORT,
             hint: edit::EXPORT_HINT.to_string(),
             action: open.then_some(Action::Export),
-            fill: IconFill::None,
         },
     }
 }
@@ -174,123 +161,47 @@ fn draw_summary(p: &mut Painter<'_>, area: Rect, foot: &Foot, model: &Model) {
     p.text(hint, Align::Start, &foot.summary_hint, tokens::DATA, color);
 }
 
-fn draw_button(p: &mut Painter<'_>, area: Rect, button: &Button, primary: bool, model: &Model) {
-    let pal = p.pal();
-    let enabled = button.action.is_some();
-    let (bg, fg) = button_colors(p, button, primary, enabled, model);
-    // It rises 4 px when the pointer is over it (V17).
-    let lift = if enabled && p.hovered(area) {
-        -p.px(4.0)
-    } else {
-        0
+/// The state of a footer button, and its place for the keyboard when it does something.
+fn footer_state(p: &mut Painter<'_>, area: Rect, button: &Button) -> State {
+    let Some(action) = button.action.clone() else {
+        return State::DISABLED;
     };
-    let area = area.down(lift);
-    p.fill(area, bg);
-    let pad = if area.w < p.rem(16.0) {
-        p.rem(1.0)
-    } else {
-        p.rem(2.0)
-    };
-    let icon_size = tokens::ICON_LARGE;
-    let icon_w = p.px(icon_size);
-    let icon_area = Rect::new(area.x + pad, area.y, icon_w, area.h);
-    icon_fill(p, icon_area, &button.fill, icon_w, primary);
-    p.icon(icon_area, button.glyph, icon_size, fg);
-    let text_x = icon_area.right()
-        + if pad < p.rem(2.0) {
-            p.rem(0.5)
-        } else {
-            p.rem(1.0)
-        };
-    let hint_color = if primary || !enabled {
-        fg
-    } else {
-        pal.text_secondary
-    };
-    let words = (button, primary, fg, hint_color);
-    button_words(p, area, text_x, words);
-    if let Some(action) = button.action.clone() {
-        p.act(area, action.clone());
-        p.focusable(FocusKey::Do(action), area, (order::FOOT, 0), Some(fg));
-    }
+    let key = FocusKey::Do(action);
+    let state = state_of(p.cx, &key, area, true);
+    p.focusable(key, area, (order::FOOT, 0), None);
+    state
 }
 
-/// The title and the hint of a button, from `text_x` to its right edge.
-fn button_words(
-    p: &mut Painter<'_>,
-    area: Rect,
-    text_x: i32,
-    (button, primary, fg, hint_color): (&Button, bool, Rgba, Rgba),
-) {
-    let pad = if area.w < p.rem(16.0) {
-        p.rem(1.0)
-    } else {
-        p.rem(2.0)
-    };
-    let style: TextStyle = if primary {
-        tokens::ACTION
-    } else {
-        tokens::TITLE
-    };
-    let w = area.right() - text_x - pad / 2;
-    let style = p.fit(button.title, style, w);
-    let hint_h = p.rem(1.5);
-    let title_h = p.px(f32::from(style.size_px) + 8.0);
-    let block = title_h + hint_h;
-    let top = area.y + (area.h - block) / 2;
-    p.text(
-        Rect::new(text_x, top, w, title_h),
-        Align::Start,
-        button.title,
-        style,
-        fg,
-    );
-    p.text(
-        Rect::new(text_x, top + title_h, w, hint_h),
-        Align::Start,
-        &button.hint,
-        tokens::DATA,
-        hint_color,
-    );
+/// What a click on the button does.
+fn target(button: &Button) -> Target {
+    button.action.clone().map_or(Target::Nothing, Target::Do)
 }
 
-fn button_colors(
-    p: &Painter<'_>,
-    button: &Button,
-    primary: bool,
-    enabled: bool,
-    model: &Model,
-) -> (Rgba, Rgba) {
-    let pal = p.pal();
-    if !enabled {
-        return (pal.panel2, pal.text_secondary);
-    }
-    if !primary {
-        return (pal.panel, pal.text);
-    }
-    if model.recording.is_some() && matches!(button.fill, IconFill::Square) {
-        return (pal.rec, tokens::WHITE);
-    }
-    (pal.accent, pal.on_accent)
+fn draw_secondary(p: &mut Painter<'_>, area: Rect, button: &Button) {
+    let state = footer_state(p, area, button);
+    let kit = SecondaryButton {
+        title: button.title,
+        hint: Some(&button.hint),
+        icon: match button.icon {
+            ActionIcon::Glyph(glyph) => Some(glyph),
+            ActionIcon::None | ActionIcon::Record => None,
+        },
+        size: ButtonSize::Large,
+        target: target(button),
+    };
+    let theme = p.theme();
+    kit.draw(&mut p.frame, p.cx.measure, &theme, area, state);
 }
 
-/// The fills under the ring and the square of the icons (V8).
-fn icon_fill(p: &mut Painter<'_>, icon: Rect, fill: &IconFill, size: i32, primary: bool) {
-    let _ = primary;
-    let side = |fraction: f32| (size as f32 * fraction).round() as i32;
-    let cx = icon.x + icon.w / 2;
-    let cy = icon.y + icon.h / 2;
-    match fill {
-        IconFill::None => {}
-        IconFill::Disc => {
-            let d = side(20.0 / 24.0);
-            p.frame
-                .list
-                .disc(Rect::new(cx - d / 2, cy - d / 2, d, d), p.pal().rec);
-        }
-        IconFill::Square => {
-            let d = side(18.0 / 24.0);
-            p.fill(Rect::new(cx - d / 2, cy - d / 2, d, d), tokens::WHITE);
-        }
-    }
+fn draw_primary(p: &mut Painter<'_>, area: Rect, button: &Button, model: &Model) {
+    let state = footer_state(p, area, button);
+    let kit = PrimaryAction {
+        title: button.title,
+        hint: Some(&button.hint),
+        icon: button.icon,
+        recording: button.icon == ActionIcon::Record && model.recording.is_some(),
+        target: target(button),
+    };
+    let theme = p.theme();
+    kit.draw(&mut p.frame, p.cx.measure, &theme, area, state);
 }
