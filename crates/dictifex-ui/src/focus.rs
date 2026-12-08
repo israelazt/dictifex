@@ -77,5 +77,10 @@ pub(crate) fn state_of(cx: &Ctx<'_>, key: &FocusKey, area: Rect, enabled: bool) 
 pub(crate) fn draw_ring(p: &mut Painter<'_>, item: &Focusable) {
     let Some(ring) = item.ring else { return };
     let theme = p.theme();
-    focus_outline(&mut p.frame.list, item.area, ring, &theme);
+    // The rows of the open list of microphones are on the layer over everything.
+    if item.group == GROUP_MICS {
+        focus_outline(&mut p.frame.list.floating(), item.area, ring, &theme);
+    } else {
+        focus_outline(&mut p.frame.list, item.area, ring, &theme);
+    }
 }

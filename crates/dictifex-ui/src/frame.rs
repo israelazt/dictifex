@@ -247,7 +247,6 @@ pub fn view(model: &Model, cx: &Ctx<'_>) -> View {
     crate::panel::draw(&mut p, model);
     crate::footer::draw(&mut p, model);
     crate::header::draw(&mut p, model);
-    crate::stage::draw_mic_list(&mut p, model);
     crate::toast::draw(&mut p, model);
     let column = (header_h, crate::stage::foot_top(&p) - p.rem(1.0));
     if let (true, Some(key)) = (cx.ui.focus_visible, &cx.ui.focus) {

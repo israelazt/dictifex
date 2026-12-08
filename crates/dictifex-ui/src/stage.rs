@@ -10,10 +10,11 @@ use dictifex_domain::texts::{app, edit, record};
 use dictifex_domain::timecode;
 use fx_ui::draw::{Align, Rect};
 
-use crate::cards::{self, Choice, Group};
-use crate::focus::{order, FocusKey, GROUP_LISTEN, GROUP_MICS};
+use crate::cards::{self, Group};
+use crate::focus::{order, GROUP_LISTEN};
 use crate::frame::{main_width, Painter, Target};
-use crate::tokens::{self};
+use crate::mics;
+use crate::tokens;
 use crate::wave::{self, WaveSpec};
 
 const RATE: u32 = 48_000;
@@ -167,14 +168,6 @@ fn record_wave(p: &Painter<'_>, model: &Model, card: Rect) -> WaveSpec {
     }
 }
 
-fn mic_name(model: &Model) -> String {
-    model
-        .mic
-        .as_ref()
-        .and_then(|id| model.mics.iter().find(|m| &m.id == id))
-        .map_or_else(|| app::NO_MIC.to_string(), |m| m.name.clone())
-}
-
 fn mic_select_rect(p: &Painter<'_>, l: &Layout) -> Rect {
     let w = p.rem(tokens::MIC_MIN_W);
     Rect::new(l.x1 - w, l.control_y, w, p.rem(tokens::CONTROL_H))
@@ -195,72 +188,7 @@ fn mic_select(p: &mut Painter<'_>, model: &Model, l: &Layout, subtitle_end: i32)
             pal.text_secondary,
         );
     }
-    p.fill(area, pal.panel);
-    p.outline(area, pal.border);
-    let name = Rect::new(area.x + p.rem(1.0), area.y, area.w - p.rem(3.5), area.h);
-    p.text(
-        name,
-        Align::Start,
-        &mic_name(model),
-        tokens::BODY_STRONG,
-        pal.text,
-    );
-    let arrow = Rect::new(area.right() - p.rem(3.0), area.y, p.rem(2.5), area.h);
-    p.icon(arrow, crate::icons::CHEVRON_DOWN, tokens::ICON, pal.text);
-    if model.recording.is_none() {
-        p.hit(area, Target::ToggleMicList);
-        p.focusable(FocusKey::MicSelect, area, (order::TOP, 0), Some(pal.text));
-    }
-}
-
-/// The list of microphones, over everything else.
-pub(crate) fn draw_mic_list(p: &mut Painter<'_>, model: &Model) {
-    if !p.cx.ui.mic_list_open || model.mode != Mode::Grabar || model.recording.is_some() {
-        return;
-    }
-    let pal = p.pal();
-    let l = layout(p, model);
-    let select = mic_select_rect(p, &l);
-    let row_h = p.rem(tokens::CONTROL_H);
-    let count = model.mics.len().max(1) as i32;
-    let list = Rect::new(select.x, select.bottom(), select.w, row_h * count);
-    p.fill(list, pal.panel);
-    p.outline(list, pal.border);
-    if model.mics.is_empty() {
-        let row = Rect::new(list.x + p.rem(1.0), list.y, list.w - p.rem(2.0), row_h);
-        p.text(
-            row,
-            Align::Start,
-            app::NO_MIC,
-            tokens::BODY,
-            pal.text_secondary,
-        );
-        return;
-    }
-    for (i, mic) in model.mics.iter().enumerate() {
-        let row = Rect::new(list.x, list.y + i as i32 * row_h, list.w, row_h);
-        let selected = model.mic.as_ref() == Some(&mic.id);
-        if p.hovered(row) {
-            p.fill(row.inset(p.px(tokens::STROKE_FIELD)), pal.panel2);
-        }
-        let bar = p.px(tokens::STROKE_MARK);
-        if selected {
-            p.fill(
-                Rect::new(row.x + p.px(2.0), row.y + p.px(2.0), bar, row.h - p.px(4.0)),
-                pal.accent_text,
-            );
-        }
-        let style = if selected {
-            tokens::BODY_STRONG
-        } else {
-            tokens::BODY
-        };
-        let text = Rect::new(row.x + p.rem(1.0), row.y, row.w - p.rem(2.0), row.h);
-        p.text(text, Align::Start, &mic.name, style, pal.text);
-        p.act(row, Action::SelectMic(mic.id.clone()));
-        let key = FocusKey::Do(Action::SelectMic(mic.id.clone()));
-        p.focusable(key, row, (order::TOP, GROUP_MICS), Some(pal.text));
-    }
+    mics::draw(p, model, area);
 }
 
 // ---- edit
@@ -343,13 +271,13 @@ fn edit_wave(p: &Painter<'_>, model: &Model, open: &OpenView, card: Rect) -> Wav
 fn listen_group(p: &mut Painter<'_>, model: &Model, l: &Layout) {
     let pal = p.pal();
     let choices = [
-        Choice {
+        cards::Choice {
             label: edit::ORIGINAL,
             selected: model.listen == Listen::Original,
             enabled: true,
             action: Action::SetListen(Listen::Original),
         },
-        Choice {
+        cards::Choice {
             label: edit::CLEAN,
             selected: model.listen == Listen::Limpio,
             enabled: true,
