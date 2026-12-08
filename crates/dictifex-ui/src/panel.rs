@@ -42,7 +42,7 @@ pub(crate) fn draw(p: &mut Painter<'_>, model: &Model) {
     p.icon(close, icons::CHEVRONS_RIGHT, tokens::ICON, color);
     p.act(close, Action::TogglePanel);
     let key = FocusKey::ClosePanel;
-    p.focusable(key, close, (order::CLOSE_PANEL, 0), pal.text);
+    p.focusable(key, close, (order::CLOSE_PANEL, 0), Some(pal.text));
     let _ = accessible::HIDE_TAKES;
     let foot_h = p.rem(5.0);
     let foot = Rect::new(
@@ -83,7 +83,7 @@ fn row(p: &mut Painter<'_>, model: &Model, take: &TakeRow, area: Rect) {
     }
     p.act(area, Action::OpenTake(take.id));
     let key = FocusKey::Do(Action::OpenTake(take.id));
-    p.focusable(key, area, (order::ROWS, 0), pal.text);
+    p.focusable(key, area, (order::ROWS, 0), Some(pal.text));
     let pad = p.rem(2.0);
     let line = p.rem(1.75);
     let name_area = Rect::new(area.x + pad, area.y + p.rem(0.5), area.w - 2 * pad, line);
@@ -169,13 +169,13 @@ fn confirm(p: &mut Painter<'_>, take: &TakeRow, name: Rect, status: Rect) {
         key(Action::ConfirmDelete),
         delete,
         (order::ROWS, 0),
-        tokens::WHITE,
+        Some(tokens::WHITE),
     );
     p.focusable(
         key(Action::CancelDelete),
         cancel,
         (order::ROWS, 0),
-        pal.text,
+        Some(pal.text),
     );
 }
 

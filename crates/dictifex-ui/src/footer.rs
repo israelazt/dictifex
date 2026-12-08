@@ -211,7 +211,7 @@ fn draw_button(p: &mut Painter<'_>, area: Rect, button: &Button, primary: bool, 
     button_words(p, area, text_x, words);
     if let Some(action) = button.action.clone() {
         p.act(area, action.clone());
-        p.focusable(FocusKey::Do(action), area, (order::FOOT, 0), fg);
+        p.focusable(FocusKey::Do(action), area, (order::FOOT, 0), Some(fg));
     }
 }
 

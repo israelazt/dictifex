@@ -102,7 +102,7 @@ fn mode_tab(p: &mut Painter<'_>, model: &Model, area: Rect, label: &str, mode: M
     }
     if !disabled {
         let key = FocusKey::Do(Action::SetMode(mode));
-        p.focusable(key, area, (order::MODES, 0), pal.text);
+        p.focusable(key, area, (order::MODES, 0), Some(pal.text));
     }
 }
 
@@ -157,7 +157,7 @@ fn takes_button(p: &mut Painter<'_>, model: &Model, area: Rect) {
     );
     p.act(area, Action::TogglePanel);
     let key = FocusKey::Do(Action::TogglePanel);
-    p.focusable(key, area, (order::TAKES, 0), pal.text);
+    p.focusable(key, area, (order::TAKES, 0), Some(pal.text));
 }
 
 fn window_buttons(p: &mut Painter<'_>, area: Rect) {
@@ -183,6 +183,11 @@ fn window_buttons(p: &mut Painter<'_>, area: Rect) {
         };
         p.icon(cell, glyph, tokens::ICON, color);
         p.hit(cell, Target::Window(button));
-        p.focusable(FocusKey::Window(key), cell, (order::WINDOW, 0), pal.text);
+        p.focusable(
+            FocusKey::Window(key),
+            cell,
+            (order::WINDOW, 0),
+            Some(pal.text),
+        );
     }
 }

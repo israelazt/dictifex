@@ -94,11 +94,6 @@ impl View {
     }
 }
 
-/// The volume, 0.0 to 1.0, that a pointer at `x` means on a slider whose line is `track`.
-pub fn slider_level(track: Rect, x: i32) -> f32 {
-    ((x - track.x) as f32 / track.w.max(1) as f32).clamp(0.0, 1.0)
-}
-
 /// The sample a click on a waveform means.
 pub fn seek_sample(area: Rect, total: usize, x: i32) -> usize {
     if area.w <= 0 {
@@ -220,7 +215,7 @@ impl<'a> Painter<'a> {
     }
 
     /// A control the keyboard can reach.
-    pub fn focusable(&mut self, key: FocusKey, area: Rect, place: (u8, u8), ring: Rgba) {
+    pub fn focusable(&mut self, key: FocusKey, area: Rect, place: (u8, u8), ring: Option<Rgba>) {
         self.focusables.push(Focusable {
             key,
             area,

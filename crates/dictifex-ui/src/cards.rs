@@ -63,7 +63,7 @@ pub(crate) fn option_group(
         p.fill(cell, bg);
         p.text(cell, Align::Center, choice.label, style, fg);
         if choice.enabled {
-            p.focusable(FocusKey::Do(choice.action.clone()), cell, place, fg);
+            p.focusable(FocusKey::Do(choice.action.clone()), cell, place, Some(fg));
         }
         if choice.enabled && !choice.selected {
             p.act(cell, choice.action);

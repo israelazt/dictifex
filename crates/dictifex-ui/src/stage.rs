@@ -209,7 +209,7 @@ fn mic_select(p: &mut Painter<'_>, model: &Model, l: &Layout, subtitle_end: i32)
     p.icon(arrow, crate::icons::CHEVRON_DOWN, tokens::ICON, pal.text);
     if model.recording.is_none() {
         p.hit(area, Target::ToggleMicList);
-        p.focusable(FocusKey::MicSelect, area, (order::TOP, 0), pal.text);
+        p.focusable(FocusKey::MicSelect, area, (order::TOP, 0), Some(pal.text));
     }
 }
 
@@ -259,7 +259,7 @@ pub(crate) fn draw_mic_list(p: &mut Painter<'_>, model: &Model) {
         p.text(text, Align::Start, &mic.name, style, pal.text);
         p.act(row, Action::SelectMic(mic.id.clone()));
         let key = FocusKey::Do(Action::SelectMic(mic.id.clone()));
-        p.focusable(key, row, (order::TOP, GROUP_MICS), pal.text);
+        p.focusable(key, row, (order::TOP, GROUP_MICS), Some(pal.text));
     }
 }
 

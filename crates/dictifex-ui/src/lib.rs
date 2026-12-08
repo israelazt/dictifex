@@ -20,7 +20,9 @@ pub mod keys;
 pub mod tokens;
 
 pub use focus::FocusKey;
-pub use frame::{seek_sample, slider_level, view, Ctx, Target, UiState, View};
+pub use frame::{seek_sample, view, Ctx, Target, UiState, View};
+/// The volume, 0.0 to 1.0, that a pointer at `x` means on a slider whose line is `track`.
+pub use fx_ui::arena::value_at as slider_level;
 pub use fx_ui::arena::WindowButton;
 pub use fx_ui::draw::Hit;
 pub use fx_ui::draw::Rect;

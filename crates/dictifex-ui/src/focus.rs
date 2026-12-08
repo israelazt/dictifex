@@ -2,10 +2,10 @@
 //! (V16), and the ring that shows where the focus is (V18).
 
 use dictifex_domain::action::Action;
-use fx_ui::arena::{focus_outline, WindowButton};
+use fx_ui::arena::{focus_outline, State, WindowButton};
 use fx_ui::draw::{Rect, Rgba};
 
-use crate::frame::Painter;
+use crate::frame::{Ctx, Painter};
 
 /// Which control has the focus; it stays the same from one frame to the next.
 #[derive(Debug, Clone, PartialEq)]
@@ -30,8 +30,9 @@ pub struct Focusable {
     pub order: u8,
     /// Controls of one group (the options of a card) are moved among with `←` and `→`; 0 is none.
     pub group: u8,
-    /// The colour of the ring: the one of the control's own text.
-    pub ring: Rgba,
+    /// The colour of the ring Dictifex draws, the one of the control's own text; `None` for a
+    /// piece of the kit, which draws its own.
+    pub ring: Option<Rgba>,
 }
 
 /// The places of the order of `Tab`.
@@ -58,8 +59,23 @@ pub mod order {
 pub const GROUP_LISTEN: u8 = 30;
 pub const GROUP_MICS: u8 = 31;
 
+/// The state of a control for the kit: whether the pointer is over `area`, and whether the
+/// keyboard is on it and shows it (V18).
+pub(crate) fn state_of(cx: &Ctx<'_>, key: &FocusKey, area: Rect, enabled: bool) -> State {
+    let hover = cx.ui.pointer.is_some_and(|(x, y)| area.contains(x, y));
+    State {
+        hover,
+        focused: cx.ui.focus_visible && cx.ui.focus.as_ref() == Some(key),
+        enabled,
+        // Dictifex does not animate: a control under the pointer is already all the way up.
+        hover_ms: if hover { u32::MAX } else { 0 },
+        ..State::IDLE
+    }
+}
+
 /// The ring of a focused control that Dictifex draws itself: the kit's outline (V18).
 pub(crate) fn draw_ring(p: &mut Painter<'_>, item: &Focusable) {
+    let Some(ring) = item.ring else { return };
     let theme = p.theme();
-    focus_outline(&mut p.frame.list, item.area, item.ring, &theme);
+    focus_outline(&mut p.frame.list, item.area, ring, &theme);
 }
