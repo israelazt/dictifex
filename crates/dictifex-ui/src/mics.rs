@@ -28,7 +28,7 @@ fn options(model: &Model) -> (Vec<Choice<'_, Target>>, usize) {
         .collect();
     if chosen.is_none() {
         options.push(Choice {
-            label: app::NO_MIC,
+            label: app::NO_MIC.get(model.lang),
             target: Target::Nothing,
             enabled: false,
         });
@@ -53,7 +53,7 @@ pub(crate) fn draw(p: &mut Painter<'_>, model: &Model, area: Rect) {
     let state = state_of(p.cx, &FocusKey::MicSelect, area, usable);
     let select = Select {
         label: None,
-        name: app::MICROPHONE,
+        name: app::MICROPHONE.get(p.lang),
         options: &options,
         selected,
         open,

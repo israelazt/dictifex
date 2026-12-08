@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::i18n::Lang;
 use crate::local_date::LocalDateTime;
 use crate::take::{Take, TakeStatus};
 use crate::take_name::{self, NameError};
@@ -17,6 +18,9 @@ pub struct Project {
     /// The number the next take gets; it only grows, so numbers are never reused.
     pub next_number: u32,
     pub takes: Vec<Take>,
+    /// The language new takes are named in. It follows the interface and is not saved.
+    #[serde(skip)]
+    pub lang: Lang,
 }
 
 impl Default for Project {
@@ -25,6 +29,7 @@ impl Default for Project {
             name: DEFAULT_NAME.to_string(),
             next_number: 1,
             takes: Vec::new(),
+            lang: Lang::default(),
         }
     }
 }
@@ -38,8 +43,11 @@ pub fn take_file(number: u32) -> String {
 
 impl Project {
     /// The default name of take `number`.
-    pub fn default_name(number: u32) -> String {
-        format!("Toma {number}")
+    pub fn default_name(lang: Lang, number: u32) -> String {
+        match lang {
+            Lang::Es => format!("Toma {number}"),
+            Lang::En => format!("Take {number}"),
+        }
     }
 
     /// Adds a take that was recorded at `recorded_at`, and returns it.
@@ -49,7 +57,7 @@ impl Project {
         let take = Take {
             id: number,
             number,
-            name: Self::default_name(number),
+            name: Self::default_name(self.lang, number),
             file: take_file(number),
             duration_samples,
             recorded_at,
@@ -178,12 +186,18 @@ mod tests {
         });
         let first = project.take(1).unwrap();
         let second = project.take(2).unwrap();
-        assert_eq!(Project::status(first, Some(1)).text(), "Editando");
         assert_eq!(
-            Project::status(first, None).text(),
+            Project::status(first, Some(1)).text(crate::i18n::Lang::Es),
+            "Editando"
+        );
+        assert_eq!(
+            Project::status(first, None).text(crate::i18n::Lang::Es),
             "Limpia, \u{2212}14 LUFS"
         );
-        assert_eq!(Project::status(second, None).text(), "Sin procesar");
+        assert_eq!(
+            Project::status(second, None).text(crate::i18n::Lang::Es),
+            "Sin procesar"
+        );
     }
 
     #[test]

@@ -3,6 +3,7 @@
 use std::ops::Deref;
 
 use dictifex_domain::action::Action;
+use dictifex_domain::i18n::Lang;
 use dictifex_domain::model::Model;
 use fx_ui::arena::WindowButton;
 use fx_ui::draw::{hit_at, Align, Frame, Measure, Rect, Rgba, TextRun};
@@ -106,15 +107,18 @@ pub fn seek_sample(area: Rect, total: usize, x: i32) -> usize {
 /// Draws and records the places of one frame.
 pub(crate) struct Painter<'a> {
     pub cx: &'a Ctx<'a>,
+    /// The language the model asks for.
+    pub lang: Lang,
     pub frame: Frame<Target>,
     pub scroll_max: i32,
     pub focusables: Vec<Focusable>,
 }
 
 impl<'a> Painter<'a> {
-    fn new(cx: &'a Ctx<'a>) -> Self {
+    fn new(cx: &'a Ctx<'a>, lang: Lang) -> Self {
         Self {
             cx,
+            lang,
             frame: Frame::default(),
             scroll_max: 0,
             focusables: Vec::new(),
@@ -227,7 +231,7 @@ impl<'a> Painter<'a> {
 
 /// The whole interface for this model.
 pub fn view(model: &Model, cx: &Ctx<'_>) -> View {
-    let mut p = Painter::new(cx);
+    let mut p = Painter::new(cx, model.lang);
     let (w, h) = cx.size;
     p.fill(Rect::new(0, 0, w, h), cx.palette.background);
     let header_h = p.rem(tokens::HEADER_H);

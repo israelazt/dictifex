@@ -1,5 +1,7 @@
 //! The local date and time of a recording, and the phrase that says when it was made.
 
+use crate::i18n::Lang;
+
 /// A local date and time, down to the minute.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
@@ -31,6 +33,21 @@ const MONTHS: [&str; 12] = [
     "diciembre",
 ];
 
+const MONTHS_EN: [&str; 12] = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+];
+
 /// Days since 1970-01-01 of a civil date (proleptic Gregorian).
 fn days_since_epoch(year: i32, month: u8, day: u8) -> i64 {
     let y = i64::from(year) - i64::from(month <= 2);
@@ -59,10 +76,26 @@ impl LocalDateTime {
     }
 }
 
+/// `today at 10:24`, `yesterday at 10:24`, `on 3 December at 10:24` (same year) or
+/// `on 3 December 2025 at 10:24`.
+fn recorded_in_english(now: LocalDateTime, at: LocalDateTime) -> String {
+    let when = format!("at {}", at.clock());
+    let month = MONTHS_EN[usize::from(at.month.clamp(1, 12)) - 1];
+    match now.day_number() - at.day_number() {
+        0 => format!("today {when}"),
+        1 => format!("yesterday {when}"),
+        _ if now.year == at.year => format!("on {} {month} {when}", at.day),
+        _ => format!("on {} {month} {} {when}", at.day, at.year),
+    }
+}
+
 /// How long ago a recording was made, said for the subtitle of a take:
 /// `hoy a las 10:24`, `ayer a las 10:24`, `el 3 de diciembre a las 10:24` (same year) or
 /// `el 3 de diciembre de 2025 a las 10:24`.
-pub fn recorded_phrase(now: LocalDateTime, at: LocalDateTime) -> String {
+pub fn recorded_phrase(lang: Lang, now: LocalDateTime, at: LocalDateTime) -> String {
+    if lang == Lang::En {
+        return recorded_in_english(now, at);
+    }
     let when = at.at_clock();
     let month = MONTHS[usize::from(at.month.clamp(1, 12)) - 1];
     match now.day_number() - at.day_number() {
@@ -91,7 +124,7 @@ mod tests {
     fn the_same_day_says_hoy() {
         let now = date(2026, 12, 5, 18, 0);
         assert_eq!(
-            recorded_phrase(now, date(2026, 12, 5, 10, 24)),
+            recorded_phrase(Lang::Es, now, date(2026, 12, 5, 10, 24)),
             "hoy a las 10:24"
         );
     }
@@ -99,15 +132,15 @@ mod tests {
     #[test]
     fn the_day_before_says_ayer_even_across_midnight_and_month_ends() {
         assert_eq!(
-            recorded_phrase(date(2026, 12, 5, 0, 1), date(2026, 12, 4, 23, 59)),
+            recorded_phrase(Lang::Es, date(2026, 12, 5, 0, 1), date(2026, 12, 4, 23, 59)),
             "ayer a las 23:59"
         );
         assert_eq!(
-            recorded_phrase(date(2026, 3, 1, 9, 0), date(2026, 2, 28, 10, 24)),
+            recorded_phrase(Lang::Es, date(2026, 3, 1, 9, 0), date(2026, 2, 28, 10, 24)),
             "ayer a las 10:24"
         );
         assert_eq!(
-            recorded_phrase(date(2027, 1, 1, 9, 0), date(2026, 12, 31, 10, 5)),
+            recorded_phrase(Lang::Es, date(2027, 1, 1, 9, 0), date(2026, 12, 31, 10, 5)),
             "ayer a las 10:05"
         );
     }
@@ -116,7 +149,7 @@ mod tests {
     fn the_same_year_names_the_day_and_the_month() {
         let now = date(2026, 12, 5, 18, 0);
         assert_eq!(
-            recorded_phrase(now, date(2026, 12, 3, 10, 24)),
+            recorded_phrase(Lang::Es, now, date(2026, 12, 3, 10, 24)),
             "el 3 de diciembre a las 10:24"
         );
     }
@@ -125,7 +158,7 @@ mod tests {
     fn another_year_adds_the_year() {
         let now = date(2026, 12, 5, 18, 0);
         assert_eq!(
-            recorded_phrase(now, date(2025, 12, 3, 10, 24)),
+            recorded_phrase(Lang::Es, now, date(2025, 12, 3, 10, 24)),
             "el 3 de diciembre de 2025 a las 10:24"
         );
     }
@@ -134,7 +167,7 @@ mod tests {
     fn the_hour_one_says_a_la() {
         let now = date(2026, 12, 5, 18, 0);
         assert_eq!(
-            recorded_phrase(now, date(2026, 12, 5, 1, 5)),
+            recorded_phrase(Lang::Es, now, date(2026, 12, 5, 1, 5)),
             "hoy a la 1:05"
         );
     }
@@ -142,8 +175,18 @@ mod tests {
     #[test]
     fn a_leap_day_counts_as_a_day() {
         assert_eq!(
-            recorded_phrase(date(2028, 3, 1, 9, 0), date(2028, 2, 29, 8, 0)),
+            recorded_phrase(Lang::Es, date(2028, 3, 1, 9, 0), date(2028, 2, 29, 8, 0)),
             "ayer a las 8:00"
         );
+    }
+
+    #[test]
+    fn it_is_said_in_english_too() {
+        let now = date(2026, 12, 8, 12, 0);
+        let said = |at| recorded_phrase(Lang::En, now, at);
+        assert_eq!(said(date(2026, 12, 8, 10, 24)), "today at 10:24");
+        assert_eq!(said(date(2026, 12, 7, 1, 5)), "yesterday at 1:05");
+        assert_eq!(said(date(2026, 12, 3, 9, 0)), "on 3 December at 9:00");
+        assert_eq!(said(date(2025, 1, 2, 9, 0)), "on 2 January 2025 at 9:00");
     }
 }

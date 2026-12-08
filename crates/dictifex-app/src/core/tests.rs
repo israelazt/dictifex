@@ -104,7 +104,7 @@ fn export_and_check(rig: &mut Rig) {
     );
     let take = rig.store.project().takes[0].clone();
     assert_eq!(
-        Project::status(&take, None).text(),
+        Project::status(&take, None).text(dictifex_domain::i18n::Lang::Es),
         "Limpia, \u{2212}16 LUFS"
     );
     // The original is written once, when it is recorded, and never again.
@@ -354,6 +354,7 @@ fn the_echo_choice_is_kept_in_the_take_and_asks_for_a_new_clean_version() {
     assert_eq!(rig.store.project().takes[0].echo, EchoChoice::Medio);
     assert_eq!(
         dictifex_domain::choices::footer_summary(
+            dictifex_domain::i18n::Lang::Es,
             rig.core.model().noise,
             rig.core.model().echo,
             rig.core.model().character,
@@ -393,6 +394,7 @@ fn the_character_of_the_voice_is_kept_in_the_take_and_named_in_the_summary() {
     let model = rig.core.model();
     assert_eq!(
         dictifex_domain::choices::footer_summary(
+            dictifex_domain::i18n::Lang::Es,
             model.noise,
             model.echo,
             model.character,

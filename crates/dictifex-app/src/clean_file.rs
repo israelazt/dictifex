@@ -64,7 +64,7 @@ pub(crate) fn clean_file(
     let range = first_silence(&audio.samples, audio.rate);
     let no_silence = range.is_none();
     let noise = match (choices.noise.removes_noise() && no_silence, options.json) {
-        (true, false) => return Err(dictifex_domain::texts::edit::NO_SILENCE.to_string()),
+        (true, false) => return Err(dictifex_domain::texts::edit::NO_SILENCE.es.to_string()),
         (true, true) => NoiseChoice::No,
         (false, _) => choices.noise,
     };

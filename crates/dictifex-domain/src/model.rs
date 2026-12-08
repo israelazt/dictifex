@@ -6,6 +6,7 @@ use std::sync::Arc;
 use crate::audio::SampleRange;
 use crate::choices::{CharacterChoice, EchoChoice, NoiseChoice, VolumeChoice};
 use crate::events::NoiseDistance;
+use crate::i18n::{Lang, LangMode, ThemeMode};
 use crate::meter::Meter;
 use crate::modes::{Listen, Mode};
 use crate::peaks::Peaks;
@@ -63,6 +64,10 @@ pub struct Renaming {
 #[derive(Debug, Clone, Default)]
 pub struct Model {
     pub mode: Mode,
+    /// The language the interface speaks now, and what was chosen for it and for the theme.
+    pub lang: Lang,
+    pub language: LangMode,
+    pub theme: ThemeMode,
     pub project_name: String,
     /// The number the next take will have.
     pub next_number: u32,

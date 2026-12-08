@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use dictifex_domain::action::Action;
 use dictifex_domain::audio::SampleRange;
+use dictifex_domain::i18n::{Lang, LangMode, ThemeMode};
 use dictifex_domain::model::{Model, OpenView, TakeRow};
 use dictifex_domain::modes::Mode;
 use dictifex_domain::peaks::Peaks;
@@ -419,7 +420,7 @@ fn the_keyboard_reaches_every_control_of_the_header_where_the_kit_draws_it() {
         .iter()
         .filter(|i| i.order <= crate::focus::order::WINDOW)
         .collect();
-    assert_eq!(header.len(), 6);
+    assert_eq!(header.len(), 7);
     for item in header {
         let (x, y) = (item.area.x + item.area.w / 2, item.area.y + item.area.h / 2);
         assert!(f.is_clickable_at(x, y), "{:?}", item.key);
@@ -454,5 +455,45 @@ fn the_titles_of_the_footer_are_whole_in_a_narrow_window() {
             let needed = title.chars().count() as i32 * size / 2;
             assert!(room >= needed, "{title}: {room} of {needed}");
         }
+    }
+}
+
+/// The settings, as the core leaves the model.
+fn in_settings() -> Model {
+    let mut model = editing();
+    model.mode = Mode::Ajustes;
+    model
+}
+
+#[test]
+fn the_settings_offer_the_themes_the_languages_and_the_log() {
+    let found = actions(&frame(&in_settings(), &UiState::default()));
+    for theme in ThemeMode::ALL {
+        // The chosen one is not a place to click again.
+        assert_eq!(
+            found.contains(&Action::SetTheme(theme)),
+            theme != ThemeMode::Auto
+        );
+    }
+    assert!(found.contains(&Action::SetLanguage(LangMode::En)));
+    assert!(found.contains(&Action::OpenLog));
+    // Nothing is recorded, exported or cleaned from there.
+    assert!(!found.contains(&Action::Export) && !found.contains(&Action::StartRecording));
+}
+
+#[test]
+fn the_whole_window_speaks_the_language_of_the_model() {
+    let mut model = editing();
+    model.lang = Lang::En;
+    let drawn = frame(&model, &UiState::default());
+    let said: Vec<&str> = texts(&drawn.list).collect();
+    for word in ["Settings", "Remove noise", "Voice character", "Editing"] {
+        assert!(
+            said.iter().any(|t| t.eq_ignore_ascii_case(word)),
+            "{word}: {said:?}"
+        );
+    }
+    for word in ["Ajustes", "Quitar ruido", "Editando", "Exportar"] {
+        assert!(!said.iter().any(|t| t.eq_ignore_ascii_case(word)), "{word}");
     }
 }

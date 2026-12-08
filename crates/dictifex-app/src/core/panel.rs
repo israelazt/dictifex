@@ -67,7 +67,7 @@ impl Core {
             Err(TakesError::Name(error)) => {
                 self.model.renaming = Some(Renaming {
                     id,
-                    error: Some(error.text().to_string()),
+                    error: Some(error.text(self.model.lang).to_string()),
                 });
             }
             Err(TakesError::System(error)) => log_warn!("no se pudo renombrar: {error}"),

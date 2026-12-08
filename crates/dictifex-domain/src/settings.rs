@@ -2,6 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::i18n::{LangMode, ThemeMode};
+
 /// The size of the first window, in logical pixels, when there is nothing saved.
 pub const DEFAULT_WINDOW: (u32, u32) = (1440, 900);
 /// The smallest the window can be.
@@ -29,6 +31,8 @@ pub struct Settings {
     pub panel_open: bool,
     /// The last size of the window, in logical pixels.
     pub window_size: Option<(u32, u32)>,
+    pub theme: ThemeMode,
+    pub language: LangMode,
 }
 
 impl Default for Settings {
@@ -38,6 +42,8 @@ impl Default for Settings {
             export_dir: None,
             panel_open: true,
             window_size: None,
+            theme: ThemeMode::Auto,
+            language: LangMode::Auto,
         }
     }
 }
@@ -53,6 +59,8 @@ mod tests {
             export_dir: Some("C:\\Audio".into()),
             panel_open: false,
             window_size: Some((1440, 810)),
+            theme: ThemeMode::Light,
+            language: LangMode::En,
         };
         let json = serde_json::to_string(&settings).unwrap();
         assert_eq!(serde_json::from_str::<Settings>(&json).unwrap(), settings);

@@ -31,15 +31,15 @@ fn main() {
 
     let mut painter =
         dictifex_platform::Painter::offscreen(Some(dictifex_platform::LUCIDE)).expect("painter");
-    let Some((model, ui)) = scenes::scene(&scene) else {
-        eprintln!("unknown scene {scene}: grabar, grabando, editar, editar-sin-silencio");
+    let Some((mut model, ui)) = scenes::scene(&scene) else {
+        eprintln!("unknown scene {scene}: grabar, grabando, editar, editar-sin-silencio, ajustes");
         std::process::exit(2);
     };
-    let (palette, own) = if light {
-        (&tokens::LIGHT, &tokens::DICTIFEX_LIGHT)
-    } else {
-        (&tokens::DARK, &tokens::DICTIFEX_DARK)
-    };
+    // `--lang en` shows the words in English (the made-up data stays as it is).
+    if after("--lang").is_some_and(|l| l == "en") {
+        model.lang = dictifex_domain::i18n::Lang::En;
+    }
+    let (palette, own) = tokens::palettes(light);
     // `--scroll max` shows the bottom of a column that does not fit (V7).
     let scroll = after("--scroll").map_or(0, |s| s.parse().unwrap_or(i32::MAX));
     let ui = UiState {

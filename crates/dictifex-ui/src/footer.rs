@@ -31,6 +31,10 @@ struct Button {
 }
 
 pub(crate) fn draw(p: &mut Painter<'_>, model: &Model) {
+    // The settings have no foot: nothing is recorded or exported from there.
+    if model.mode == Mode::Ajustes {
+        return;
+    }
     let mut foot = content(model);
     let width = if model.panel_open {
         p.cx.size.0 - p.rem(tokens::PANEL_W)
@@ -78,52 +82,58 @@ fn places(p: &Painter<'_>, foot: &mut Foot, width: i32) -> (i32, i32) {
 fn content(model: &Model) -> Foot {
     match (model.mode, &model.recording) {
         (Mode::Grabar, Some(rec)) => Foot {
-            summary: record::recording_take(rec.number),
-            summary_hint: record::WAV_PLAIN.to_string(),
+            summary: record::recording_take(model.lang, rec.number),
+            summary_hint: record::WAV_PLAIN.get(model.lang).to_string(),
             secondary: Button {
                 icon: ActionIcon::Glyph(icons::TRASH),
-                title: record::DISCARD,
-                hint: record::DELETES_THIS_TAKE.to_string(),
+                title: record::DISCARD.get(model.lang),
+                hint: record::DELETES_THIS_TAKE.get(model.lang).to_string(),
                 action: Some(Action::DiscardRecording),
             },
             primary: Button {
                 icon: ActionIcon::Record,
-                title: record::STOP,
+                title: record::STOP.get(model.lang),
                 hint: record::stop_hint(&timecode::short(rec.elapsed_samples, 48_000)),
                 action: Some(Action::StopRecording),
             },
         },
         (Mode::Grabar, None) => Foot {
-            summary: record::will_be_saved_as(model.next_number),
-            summary_hint: record::WAV_PLAIN.to_string(),
+            summary: record::will_be_saved_as(model.lang, model.next_number),
+            summary_hint: record::WAV_PLAIN.get(model.lang).to_string(),
             secondary: Button {
                 icon: ActionIcon::Glyph(icons::MIC),
-                title: record::TEST_LEVEL,
-                hint: record::SPEAK_A_FEW_SECONDS.to_string(),
+                title: record::TEST_LEVEL.get(model.lang),
+                hint: record::SPEAK_A_FEW_SECONDS.get(model.lang).to_string(),
                 action: Some(Action::TestLevel),
             },
             primary: Button {
                 icon: ActionIcon::Record,
-                title: record::RECORD,
-                hint: record::SHORTCUT.to_string(),
+                title: record::RECORD.get(model.lang),
+                hint: record::SHORTCUT.get(model.lang).to_string(),
                 action: model.mic.as_ref().map(|_| Action::StartRecording),
             },
         },
-        (Mode::Editar, _) => edit_foot(model),
+        (Mode::Editar | Mode::Ajustes, _) => edit_foot(model),
     }
 }
 
 fn edit_foot(model: &Model) -> Foot {
     let hint = if let Some(progress) = model.processing {
-        edit::calculating((progress * 100.0).round() as u32)
+        edit::calculating(model.lang, (progress * 100.0).round() as u32)
     } else if model.too_quiet {
-        edit::TOO_QUIET.to_string()
+        edit::TOO_QUIET.get(model.lang).to_string()
     } else {
-        edit::ORIGINAL_UNTOUCHED.to_string()
+        edit::ORIGINAL_UNTOUCHED.get(model.lang).to_string()
     };
     let open = model.open.is_some();
     Foot {
-        summary: footer_summary(model.noise, model.echo, model.character, model.volume),
+        summary: footer_summary(
+            model.lang,
+            model.noise,
+            model.echo,
+            model.character,
+            model.volume,
+        ),
         summary_hint: hint,
         secondary: Button {
             icon: ActionIcon::Glyph(if model.playing {
@@ -132,17 +142,17 @@ fn edit_foot(model: &Model) -> Foot {
                 icons::HEADPHONES
             }),
             title: if model.playing {
-                edit::PAUSE
+                edit::PAUSE.get(model.lang)
             } else {
-                edit::LISTEN
+                edit::LISTEN.get(model.lang)
             },
-            hint: edit::LISTEN_HINT.to_string(),
+            hint: edit::LISTEN_HINT.get(model.lang).to_string(),
             action: open.then_some(Action::TogglePlay),
         },
         primary: Button {
             icon: ActionIcon::Glyph(icons::DOWNLOAD),
-            title: edit::EXPORT,
-            hint: edit::EXPORT_HINT.to_string(),
+            title: edit::EXPORT.get(model.lang),
+            hint: edit::EXPORT_HINT.get(model.lang).to_string(),
             action: open.then_some(Action::Export),
         },
     }

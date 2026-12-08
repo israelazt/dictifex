@@ -62,6 +62,7 @@ impl Rig {
             player: Box::new(player.clone()),
             store: Box::new(store.clone()),
             dialog: Box::new(dialog.clone()),
+            system_lang: dictifex_domain::i18n::Lang::Es,
         })
         .expect("the core starts with fakes");
         Self {

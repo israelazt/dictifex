@@ -18,6 +18,8 @@ mod log_file;
 #[cfg(windows)]
 mod save_dialog;
 mod store;
+#[cfg(windows)]
+mod system;
 mod take_files;
 mod take_writer;
 #[cfg(test)]
@@ -42,4 +44,6 @@ pub const LUCIDE: &[u8] = include_bytes!("../assets/fonts/lucide.ttf");
 #[cfg(windows)]
 pub use save_dialog::WindowsSaveDialog;
 pub use store::JsonProjectStore;
+#[cfg(windows)]
+pub use system::{open_log, system_lang};
 pub use take_files::HoundTakeFiles;

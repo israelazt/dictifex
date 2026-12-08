@@ -2,6 +2,7 @@
 //! core does what each one says (decisions live there, not in the window).
 
 use crate::choices::{CharacterChoice, EchoChoice, NoiseChoice, VolumeChoice};
+use crate::i18n::{LangMode, ThemeMode};
 use crate::modes::{Listen, Mode};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -35,6 +36,10 @@ pub enum Action {
     AskDelete(u32),
     ConfirmDelete,
     CancelDelete,
+    SetTheme(ThemeMode),
+    SetLanguage(LangMode),
+    /// Show the log file; the window does it.
+    OpenLog,
     /// Time passes: the window sends it on a timer while something moves.
     Tick,
 }

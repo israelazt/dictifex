@@ -77,9 +77,13 @@ impl Core {
             return;
         }
         match (mode, self.project.latest().map(|t| t.id)) {
-            (Mode::Editar, Some(id)) => self.open_take(id),
+            // The take that was open comes back; else the latest.
+            (Mode::Editar, Some(id)) => {
+                self.open_take(self.model.open.as_ref().map_or(id, |o| o.id));
+            }
             (Mode::Editar, None) => {}
             (Mode::Grabar, _) => self.enter_record_mode(),
+            (Mode::Ajustes, _) => self.enter_settings_mode(),
         }
     }
 
@@ -138,7 +142,7 @@ impl Core {
     }
 
     pub(super) fn test_level(&mut self) {
-        self.toast(texts::toast::TEST_LEVEL);
+        self.toast(texts::toast::TEST_LEVEL.get(self.model.lang));
     }
 
     pub(super) fn start_recording(&mut self) {
@@ -168,8 +172,8 @@ impl Core {
                 if let (true, Some(number)) = (quiet, saved) {
                     let text = format!(
                         "{}. {}",
-                        texts::toast::saved(number),
-                        texts::toast::LOW_LEVEL
+                        texts::toast::saved(self.model.lang, number),
+                        texts::toast::LOW_LEVEL.get(self.model.lang)
                     );
                     self.toast(text);
                 }

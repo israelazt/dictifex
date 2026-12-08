@@ -2,9 +2,10 @@
 //! button and the buttons of the window (V6, V9).
 
 use dictifex_domain::action::Action;
+use dictifex_domain::i18n::Lang;
 use dictifex_domain::model::Model;
 use dictifex_domain::modes::Mode;
-use dictifex_domain::texts::{accessible, app};
+use dictifex_domain::texts::{accessible, app, settings};
 use fx_ui::arena::{Choice, IconButton, IconKind, Logo, LogoInk, WindowButton};
 use fx_ui::draw::{hit_at, Frame, Rect};
 use fx_ui::shell::{Header, HeaderPart, Links, WindowButtons};
@@ -15,46 +16,49 @@ use crate::icons;
 use crate::logo::LOGO_FULL;
 use crate::tokens;
 
-const MODES: [Mode; 2] = [Mode::Grabar, Mode::Editar];
+const MODES: [Mode; 3] = [Mode::Grabar, Mode::Editar, Mode::Ajustes];
 
 /// The controls of the header, in the order of `Tab`.
-const PARTS: [HeaderPart; 6] = [
+const PARTS: [HeaderPart; 7] = [
     HeaderPart::Link(0),
     HeaderPart::Link(1),
+    HeaderPart::Link(2),
     HeaderPart::Action(0),
     HeaderPart::Window(0),
     HeaderPart::Window(1),
     HeaderPart::Window(2),
 ];
 
+/// The three modes. Only recording can be chosen while a take is being recorded.
+fn mode_links(lang: Lang, model: &Model) -> [Choice<'static, Target>; 3] {
+    let free = model.recording.is_none();
+    let words = [app::MODE_RECORD, app::MODE_EDIT, settings::MODE];
+    std::array::from_fn(|i| Choice {
+        label: words[i].get(lang),
+        target: Target::Do(Action::SetMode(MODES[i])),
+        enabled: i == 0 || free,
+    })
+}
+
 pub(crate) fn draw(p: &mut Painter<'_>, model: &Model) {
     let area = Rect::new(0, 0, p.cx.size.0, p.rem(tokens::HEADER_H));
     let maximized = p.cx.ui.maximized;
     let (middle, middle_name) = if maximized {
-        (WindowButton::Restore, accessible::RESTORE)
+        (WindowButton::Restore, accessible::RESTORE.get(p.lang))
     } else {
-        (WindowButton::Maximize, accessible::MAXIMIZE)
+        (WindowButton::Maximize, accessible::MAXIMIZE.get(p.lang))
     };
-    let link = |label, mode, enabled| Choice {
-        label,
-        target: Target::Do(Action::SetMode(mode)),
-        enabled,
-    };
-    let links = [
-        link(app::MODE_RECORD, MODES[0], true),
-        // Editing is off while a take is being recorded.
-        link(app::MODE_EDIT, MODES[1], model.recording.is_none()),
-    ];
+    let links = mode_links(p.lang, model);
     let takes = [IconButton {
         kind: IconKind::App(icons::PANEL_RIGHT),
         name: if model.panel_open {
-            accessible::HIDE_TAKES
+            accessible::HIDE_TAKES.get(p.lang)
         } else {
-            accessible::SHOW_TAKES
+            accessible::SHOW_TAKES.get(p.lang)
         },
         target: Target::Do(Action::TogglePanel),
     }];
-    let status = app::status(&model.project_name, 48, 24);
+    let status = app::status(p.lang, &model.project_name, 48, 24);
     let header = Header {
         logo: Some(Logo {
             // Inside the app the mark is the full one, at any size (brand guide).
@@ -64,11 +68,15 @@ pub(crate) fn draw(p: &mut Painter<'_>, model: &Model) {
         }),
         brand: app::NAME,
         links: Links::Modes(&links),
-        active: usize::from(model.mode == Mode::Editar),
+        active: MODES.iter().position(|m| *m == model.mode).unwrap_or(0),
         status: &status,
         actions: &takes,
         window: Some(WindowButtons {
-            names: [accessible::MINIMIZE, middle_name, accessible::CLOSE],
+            names: [
+                accessible::MINIMIZE.get(p.lang),
+                middle_name,
+                accessible::CLOSE.get(p.lang),
+            ],
             targets: [WindowButton::Minimize, middle, WindowButton::Close].map(Target::Window),
             maximized,
         }),

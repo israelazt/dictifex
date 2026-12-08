@@ -109,6 +109,12 @@ fn recording(active: bool) -> Model {
     model
 }
 
+fn settings() -> Model {
+    let mut model = editing(true);
+    model.mode = Mode::Ajustes;
+    model
+}
+
 pub fn scene(name: &str) -> Option<(Model, UiState)> {
     // The two scenes of the keyboard focus: on the primary button and on an option.
     let focus = match name {
@@ -122,6 +128,7 @@ pub fn scene(name: &str) -> Option<(Model, UiState)> {
         "grabando" => recording(true),
         "editar" => editing(true),
         "editar-sin-silencio" => editing(false),
+        "ajustes" => settings(),
         _ => return None,
     };
     let ui = UiState {

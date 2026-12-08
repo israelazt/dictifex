@@ -31,7 +31,7 @@ pub(crate) fn draw(p: &mut Painter<'_>, model: &Model) {
     );
     let color = p.pal().text_secondary;
     let lines = p.lines_in(foot.h, tokens::DATA);
-    p.paragraph(foot, panel::FOOT, tokens::DATA, color, lines);
+    p.paragraph(foot, panel::FOOT.get(p.lang), tokens::DATA, color, lines);
     rows(p, model, content, foot.y);
 }
 
@@ -50,8 +50,8 @@ fn frame_of_the_panel(p: &mut Painter<'_>, slot: Rect) -> Rect {
     let state = state_of(p.cx, &key, close, true);
     p.focusable(key, close, (order::CLOSE_PANEL, 0), None);
     let kit = SidePanel {
-        title: app::TAKES_UPPER,
-        hide_name: accessible::HIDE_TAKES,
+        title: app::TAKES_UPPER.get(p.lang),
+        hide_name: accessible::HIDE_TAKES.get(p.lang),
         width: SideWidth::Px(slot.w),
         target: Target::Do(Action::TogglePanel),
     };
@@ -102,7 +102,7 @@ fn normal(p: &mut Painter<'_>, take: &TakeRow, area: Rect, open: bool) {
     let state = state_of(p.cx, &key, area, true);
     p.focusable(key, area, (order::ROWS, 0), None);
     let duration = timecode::short(take.duration_samples, 48_000);
-    let status = take.status.text();
+    let status = take.status.text(p.lang);
     let kit = ListRow {
         name: &take.name,
         detail: Some(&status),
@@ -135,13 +135,13 @@ fn row_buttons(p: &mut Painter<'_>, take: &TakeRow, area: Rect) {
         (
             pencil,
             icons::PENCIL,
-            accessible::RENAME,
+            accessible::RENAME.get(p.lang),
             Action::StartRename(take.id),
         ),
         (
             trash,
             icons::TRASH,
-            accessible::DELETE,
+            accessible::DELETE.get(p.lang),
             Action::AskDelete(take.id),
         ),
     ];
@@ -168,7 +168,7 @@ fn confirm(p: &mut Painter<'_>, take: &TakeRow, area: Rect) {
     p.text(
         name,
         Align::Start,
-        &panel::confirm_delete(&take.name),
+        &panel::confirm_delete(p.lang, &take.name),
         tokens::BODY_STRONG,
         pal.text,
     );
@@ -179,7 +179,7 @@ fn confirm(p: &mut Painter<'_>, take: &TakeRow, area: Rect) {
     p.text(
         delete,
         Align::Center,
-        panel::DELETE,
+        panel::DELETE.get(p.lang),
         tokens::BODY_STRONG,
         tokens::WHITE,
     );
@@ -187,7 +187,7 @@ fn confirm(p: &mut Painter<'_>, take: &TakeRow, area: Rect) {
     p.text(
         cancel,
         Align::Center,
-        panel::CANCEL,
+        panel::CANCEL.get(p.lang),
         tokens::BODY_STRONG,
         pal.text,
     );
@@ -213,7 +213,7 @@ fn rename(p: &mut Painter<'_>, model: &Model, area: Rect) {
     let error = model.renaming.as_ref().and_then(|r| r.error.as_ref());
     let kit = Field {
         label: None,
-        name: accessible::RENAME,
+        name: accessible::RENAME.get(p.lang),
         value: &p.cx.ui.rename_text,
         placeholder: "",
         search: false,

@@ -19,7 +19,13 @@ pub(crate) fn draw(p: &mut Painter<'_>, model: &Model, whole: Rect) {
     level_slider(p, model, slider);
     let pad = p.rem(2.0);
     let label = Rect::new(card.x + pad, card.y, p.rem(4.0), card.h);
-    p.text(label, Align::Start, record::LEVEL, tokens::BODY, pal.text);
+    p.text(
+        label,
+        Align::Start,
+        record::LEVEL.get(p.lang),
+        tokens::BODY,
+        pal.text,
+    );
     let rest = Rect::new(
         label.right() + p.rem(1.0),
         card.y,
@@ -30,9 +36,9 @@ pub(crate) fn draw(p: &mut Painter<'_>, model: &Model, whole: Rect) {
     let kit = Meter {
         dbfs: model.meter.level_db(model.now_ms),
         status: match status {
-            MeterStatus::Correct => record::LEVEL_OK,
-            MeterStatus::NearLimit => record::LEVEL_NEAR,
-            MeterStatus::TooLoud => record::LEVEL_HIGH,
+            MeterStatus::Correct => record::LEVEL_OK.get(p.lang),
+            MeterStatus::NearLimit => record::LEVEL_NEAR.get(p.lang),
+            MeterStatus::TooLoud => record::LEVEL_HIGH.get(p.lang),
         },
         too_loud: status == MeterStatus::TooLoud,
     };
@@ -50,7 +56,7 @@ fn level_slider(p: &mut Painter<'_>, model: &Model, row: Rect) {
         p.text(
             area,
             Align::Start,
-            record::INPUT_LEVEL,
+            record::INPUT_LEVEL.get(p.lang),
             tokens::DATA,
             pal.text_secondary,
         );
@@ -59,7 +65,7 @@ fn level_slider(p: &mut Painter<'_>, model: &Model, row: Rect) {
     };
     let percent = format!("{} %", (level * 100.0).round());
     let mut slider = Slider {
-        label: record::INPUT_LEVEL,
+        label: record::INPUT_LEVEL.get(p.lang),
         value: level,
         value_text: &percent,
         widest: "100 %",

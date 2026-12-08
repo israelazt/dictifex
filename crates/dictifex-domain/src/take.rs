@@ -1,5 +1,7 @@
 //! One take of the project and what the panel says about it.
 
+use crate::i18n::Lang;
+
 use serde::{Deserialize, Serialize};
 
 use crate::choices::{CharacterChoice, EchoChoice, NoiseChoice, VolumeChoice};
@@ -65,11 +67,11 @@ pub enum TakeStatus {
 }
 
 impl TakeStatus {
-    pub fn text(self) -> String {
+    pub fn text(self, lang: Lang) -> String {
         match self {
-            Self::Editing => panel::EDITING.to_string(),
-            Self::Unprocessed => panel::UNPROCESSED.to_string(),
-            Self::Cleaned(volume) => panel::cleaned(&edit::lufs(volume.lufs())),
+            Self::Editing => panel::EDITING.get(lang).to_string(),
+            Self::Unprocessed => panel::UNPROCESSED.get(lang).to_string(),
+            Self::Cleaned(volume) => panel::cleaned(lang, &edit::lufs(volume.lufs())),
         }
     }
 }

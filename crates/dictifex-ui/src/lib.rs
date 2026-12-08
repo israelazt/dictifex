@@ -12,6 +12,7 @@ mod logo;
 mod meter;
 mod mics;
 mod panel;
+mod settings;
 mod stage;
 mod toast;
 mod wave;

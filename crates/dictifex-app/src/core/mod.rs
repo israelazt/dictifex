@@ -5,11 +5,15 @@ mod editing;
 mod events;
 mod panel;
 mod recording;
+mod settings;
+#[cfg(test)]
+mod settings_tests;
 #[cfg(test)]
 mod tests;
 
 use dictifex_domain::action::Action;
 use dictifex_domain::events::CleanResult;
+use dictifex_domain::i18n::Lang;
 use dictifex_domain::model::{Model, Toast};
 use dictifex_domain::ports::{
     Capture, Clock, Exporter, LocalTime, MicLevel, Microphones, Player, ProjectStore, SaveDialog,
@@ -42,6 +46,8 @@ pub struct Ports {
     pub player: Box<dyn Player>,
     pub store: Box<dyn ProjectStore>,
     pub dialog: Box<dyn SaveDialog>,
+    /// The language of Windows, which "automatic" means.
+    pub system_lang: Lang,
 }
 
 pub struct Core {
@@ -60,6 +66,7 @@ pub struct Core {
     export: ExportService,
     project: Project,
     settings: Settings,
+    system_lang: Lang,
     model: Model,
     /// The last clean version computed for the open take.
     clean: Option<CleanResult>,
@@ -104,6 +111,7 @@ impl Core {
             export: ExportService::new(ports.dialog, ports.exporter, Box::new(store)),
             project,
             settings,
+            system_lang: ports.system_lang,
             model: Model::default(),
             clean: None,
             export_when_ready: false,
@@ -147,11 +155,14 @@ impl Core {
             Action::TogglePlay => self.toggle_play(),
             Action::Seek(sample) => self.seek(sample),
             Action::Export => self.export(),
+            Action::SetTheme(theme) => self.set_theme(theme),
+            Action::SetLanguage(language) => self.set_language(language),
             other => self.apply_to_panel(other),
         }
     }
 
     fn start(&mut self) {
+        self.show_look();
         self.model.project_name.clone_from(&self.project.name);
         self.model.panel_open = self.settings.panel_open;
         self.refresh_mics();

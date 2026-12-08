@@ -4,6 +4,7 @@
 
 Luminifex puede pedirle a Dictifex que limpie la voz de sus tomas, y la interfaz usa Fexarium Kit, la misma de toda la familia.
 
+- **Ajustes**, como los de Luminifex: tema (automático, oscuro o claro), idioma (automático, inglés o español) y abrir el registro. La ventana habla ahora también inglés, y en automático sigue a Windows. La consola sigue en español.
 - **`process --json`**: responde una línea para otro programa, también cuando falla. Sin un silencio del que aprender el ruido, limpia lo demás y lo dice.
 - **`process` no pisa nada**: si el archivo de salida ya existe, hace falta `--replace`, y la salida nunca puede ser la entrada.
 - Una toma de una hora se limpia usando una cuarta parte menos de memoria.

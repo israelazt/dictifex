@@ -84,6 +84,7 @@ pub(crate) fn draw(p: &mut Painter<'_>, model: &Model) {
     match model.mode {
         Mode::Grabar => draw_record(p, model, &l),
         Mode::Editar => draw_edit(p, model, &l),
+        Mode::Ajustes => crate::settings::draw(p, model, &l),
     }
 }
 
@@ -115,9 +116,9 @@ fn draw_record(p: &mut Painter<'_>, model: &Model, l: &Layout) {
     let (title, subtitle) = match &model.recording {
         Some(rec) => (
             timecode::short(rec.elapsed_samples, RATE),
-            record::recording_subtitle(rec.number),
+            record::recording_subtitle(p.lang, rec.number),
         ),
-        None => ("0:00".to_string(), record::READY.to_string()),
+        None => ("0:00".to_string(), record::READY.get(p.lang).to_string()),
     };
     titles(p, l, &title, &subtitle);
     let subtitle_end = l.x0 + p.width(&subtitle, tokens::DATA);
@@ -176,14 +177,14 @@ fn mic_select_rect(p: &Painter<'_>, l: &Layout) -> Rect {
 fn mic_select(p: &mut Painter<'_>, model: &Model, l: &Layout, subtitle_end: i32) {
     let pal = p.pal();
     let area = mic_select_rect(p, l);
-    let label_w = p.width(app::MICROPHONE, tokens::DATA) + p.rem(1.0);
+    let label_w = p.width(app::MICROPHONE.get(p.lang), tokens::DATA) + p.rem(1.0);
     let label = Rect::new(area.x - label_w - p.rem(1.0), area.y, label_w, area.h);
     // In a narrow window the label gives way to the subtitle.
     if label.x > subtitle_end + p.rem(1.0) {
         p.text(
             label,
             Align::End,
-            app::MICROPHONE,
+            app::MICROPHONE.get(p.lang),
             tokens::DATA,
             pal.text_secondary,
         );
@@ -195,7 +196,12 @@ fn mic_select(p: &mut Painter<'_>, model: &Model, l: &Layout, subtitle_end: i32)
 
 fn draw_edit(p: &mut Painter<'_>, model: &Model, l: &Layout) {
     let Some(open) = &model.open else {
-        titles(p, l, edit::NO_TAKE_TITLE, edit::NO_TAKE_HINT);
+        titles(
+            p,
+            l,
+            edit::NO_TAKE_TITLE.get(p.lang),
+            edit::NO_TAKE_HINT.get(p.lang),
+        );
         return;
     };
     titles(p, l, &open.name, &open.subtitle);
@@ -272,30 +278,30 @@ fn listen_group(p: &mut Painter<'_>, model: &Model, l: &Layout) {
     let pal = p.pal();
     let choices = [
         cards::Choice {
-            label: edit::ORIGINAL,
+            label: edit::ORIGINAL.get(p.lang),
             selected: model.listen == Listen::Original,
             enabled: true,
             action: Action::SetListen(Listen::Original),
         },
         cards::Choice {
-            label: edit::CLEAN,
+            label: edit::CLEAN.get(p.lang),
             selected: model.listen == Listen::Limpio,
             enabled: true,
             action: Action::SetListen(Listen::Limpio),
         },
     ];
     let look = Group {
-        name: edit::LISTEN_TITLE,
+        name: edit::LISTEN_TITLE.get(p.lang),
         dense: false,
         place: (order::TOP, GROUP_LISTEN),
     };
     let group = cards::option_group(p, (l.x1, l.control_y), &look, &choices);
-    let label_w = p.width(edit::LISTEN_TITLE, tokens::DATA) + p.rem(1.0);
+    let label_w = p.width(edit::LISTEN_TITLE.get(p.lang), tokens::DATA) + p.rem(1.0);
     let label = Rect::new(group.x - label_w - p.rem(1.0), group.y, label_w, group.h);
     p.text(
         label,
         Align::End,
-        edit::LISTEN_TITLE,
+        edit::LISTEN_TITLE.get(p.lang),
         tokens::DATA,
         pal.text_secondary,
     );

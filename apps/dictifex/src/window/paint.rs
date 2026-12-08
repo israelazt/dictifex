@@ -7,7 +7,7 @@ use dictifex_domain::{log_error, log_info, log_warn};
 use dictifex_platform::{Painted, Painter, LUCIDE};
 use dictifex_ui::{tokens, view, Ctx};
 use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
-use winit::window::Window;
+use winit::window::{Theme, Window};
 
 use super::{App, Shown};
 
@@ -52,12 +52,13 @@ impl App {
         let Some(painter) = shown.painter.as_mut() else {
             return;
         };
-        let palette = &tokens::DARK;
+        let system_light = shown.window.theme() == Some(Theme::Light);
+        let (palette, own) = tokens::palettes(self.core.model().theme.is_light(system_light));
         let cx = Ctx {
             size: (size.width as i32, size.height as i32),
             scale: shown.window.scale_factor() as f32,
             palette,
-            own: &tokens::DICTIFEX_DARK,
+            own,
             measure: &*painter,
             ui: &self.ui,
         };

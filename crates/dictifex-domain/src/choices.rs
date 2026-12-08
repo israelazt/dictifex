@@ -3,6 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::i18n::Lang;
 use crate::texts::{edit, summary};
 
 /// How much noise to remove (the "Quitar ruido" card).
@@ -20,22 +21,22 @@ impl NoiseChoice {
     pub const ALL: [Self; 4] = [Self::No, Self::Suave, Self::Medio, Self::Fuerte];
 
     /// The text of its button.
-    pub fn label(self) -> &'static str {
+    pub fn label(self, lang: Lang) -> &'static str {
         match self {
-            Self::No => edit::NOISE_NO,
-            Self::Suave => edit::NOISE_SOFT,
-            Self::Medio => edit::NOISE_MEDIUM,
-            Self::Fuerte => edit::NOISE_STRONG,
+            Self::No => edit::NOISE_NO.get(lang),
+            Self::Suave => edit::NOISE_SOFT.get(lang),
+            Self::Medio => edit::NOISE_MEDIUM.get(lang),
+            Self::Fuerte => edit::NOISE_STRONG.get(lang),
         }
     }
 
     /// The words of the footer summary.
-    pub fn summary(self) -> &'static str {
+    pub fn summary(self, lang: Lang) -> &'static str {
         match self {
-            Self::No => summary::NOISE_NONE,
-            Self::Suave => summary::NOISE_SOFT,
-            Self::Medio => summary::NOISE_MEDIUM,
-            Self::Fuerte => summary::NOISE_STRONG,
+            Self::No => summary::NOISE_NONE.get(lang),
+            Self::Suave => summary::NOISE_SOFT.get(lang),
+            Self::Medio => summary::NOISE_MEDIUM.get(lang),
+            Self::Fuerte => summary::NOISE_STRONG.get(lang),
         }
     }
 
@@ -61,22 +62,22 @@ impl EchoChoice {
     pub const ALL: [Self; 4] = [Self::No, Self::Suave, Self::Medio, Self::Fuerte];
 
     /// The text of its button (the same words as the noise strengths).
-    pub fn label(self) -> &'static str {
+    pub fn label(self, lang: Lang) -> &'static str {
         match self {
-            Self::No => edit::NOISE_NO,
-            Self::Suave => edit::NOISE_SOFT,
-            Self::Medio => edit::NOISE_MEDIUM,
-            Self::Fuerte => edit::NOISE_STRONG,
+            Self::No => edit::NOISE_NO.get(lang),
+            Self::Suave => edit::NOISE_SOFT.get(lang),
+            Self::Medio => edit::NOISE_MEDIUM.get(lang),
+            Self::Fuerte => edit::NOISE_STRONG.get(lang),
         }
     }
 
     /// The words of the footer summary; empty when nothing is removed.
-    pub fn summary(self) -> &'static str {
+    pub fn summary(self, lang: Lang) -> &'static str {
         match self {
             Self::No => "",
-            Self::Suave => summary::ECHO_SOFT,
-            Self::Medio => summary::ECHO_MEDIUM,
-            Self::Fuerte => summary::ECHO_STRONG,
+            Self::Suave => summary::ECHO_SOFT.get(lang),
+            Self::Medio => summary::ECHO_MEDIUM.get(lang),
+            Self::Fuerte => summary::ECHO_STRONG.get(lang),
         }
     }
 
@@ -99,29 +100,29 @@ impl CharacterChoice {
     pub const ALL: [Self; 3] = [Self::Natural, Self::Calida, Self::Radio];
 
     /// The text of its button.
-    pub fn label(self) -> &'static str {
+    pub fn label(self, lang: Lang) -> &'static str {
         match self {
-            Self::Natural => edit::CHARACTER_NATURAL,
-            Self::Calida => edit::CHARACTER_WARM,
-            Self::Radio => edit::CHARACTER_RADIO,
+            Self::Natural => edit::CHARACTER_NATURAL.get(lang),
+            Self::Calida => edit::CHARACTER_WARM.get(lang),
+            Self::Radio => edit::CHARACTER_RADIO.get(lang),
         }
     }
 
     /// The sentence that explains it.
-    pub fn explanation(self) -> &'static str {
+    pub fn explanation(self, lang: Lang) -> &'static str {
         match self {
-            Self::Natural => edit::CHARACTER_NATURAL_EXPLAINED,
-            Self::Calida => edit::CHARACTER_WARM_EXPLAINED,
-            Self::Radio => edit::CHARACTER_RADIO_EXPLAINED,
+            Self::Natural => edit::CHARACTER_NATURAL_EXPLAINED.get(lang),
+            Self::Calida => edit::CHARACTER_WARM_EXPLAINED.get(lang),
+            Self::Radio => edit::CHARACTER_RADIO_EXPLAINED.get(lang),
         }
     }
 
     /// The words of the footer summary; empty when the voice is not shaped.
-    pub fn summary(self) -> &'static str {
+    pub fn summary(self, lang: Lang) -> &'static str {
         match self {
             Self::Natural => "",
-            Self::Calida => summary::CHARACTER_WARM,
-            Self::Radio => summary::CHARACTER_RADIO,
+            Self::Calida => summary::CHARACTER_WARM.get(lang),
+            Self::Radio => summary::CHARACTER_RADIO.get(lang),
         }
     }
 
@@ -144,29 +145,29 @@ impl VolumeChoice {
     pub const ALL: [Self; 3] = [Self::VozEnOff, Self::Video, Self::Emision];
 
     /// The text of its button.
-    pub fn label(self) -> &'static str {
+    pub fn label(self, lang: Lang) -> &'static str {
         match self {
-            Self::VozEnOff => edit::TARGET_VOICE,
-            Self::Video => edit::TARGET_VIDEO,
-            Self::Emision => edit::TARGET_BROADCAST,
+            Self::VozEnOff => edit::TARGET_VOICE.get(lang),
+            Self::Video => edit::TARGET_VIDEO.get(lang),
+            Self::Emision => edit::TARGET_BROADCAST.get(lang),
         }
     }
 
     /// The sentence that explains it.
-    pub fn explanation(self) -> &'static str {
+    pub fn explanation(self, lang: Lang) -> &'static str {
         match self {
-            Self::VozEnOff => edit::TARGET_VOICE_EXPLAINED,
-            Self::Video => edit::TARGET_VIDEO_EXPLAINED,
-            Self::Emision => edit::TARGET_BROADCAST_EXPLAINED,
+            Self::VozEnOff => edit::TARGET_VOICE_EXPLAINED.get(lang),
+            Self::Video => edit::TARGET_VIDEO_EXPLAINED.get(lang),
+            Self::Emision => edit::TARGET_BROADCAST_EXPLAINED.get(lang),
         }
     }
 
     /// The words of the footer summary.
-    pub fn summary(self) -> &'static str {
+    pub fn summary(self, lang: Lang) -> &'static str {
         match self {
-            Self::VozEnOff => summary::FOR_VOICE,
-            Self::Video => summary::FOR_VIDEO,
-            Self::Emision => summary::FOR_BROADCAST,
+            Self::VozEnOff => summary::FOR_VOICE.get(lang),
+            Self::Video => summary::FOR_VIDEO.get(lang),
+            Self::Emision => summary::FOR_BROADCAST.get(lang),
         }
     }
 
@@ -182,16 +183,21 @@ impl VolumeChoice {
 
 /// The footer summary, like "Ruido medio, volumen para voz en off".
 pub fn footer_summary(
+    lang: Lang,
     noise: NoiseChoice,
     echo: EchoChoice,
     character: CharacterChoice,
     volume: VolumeChoice,
 ) -> String {
-    let parts: Vec<&str> = [noise.summary(), echo.summary(), character.summary()]
-        .into_iter()
-        .filter(|part| !part.is_empty())
-        .collect();
-    edit::summary_of(&parts, volume.summary())
+    let parts: Vec<&str> = [
+        noise.summary(lang),
+        echo.summary(lang),
+        character.summary(lang),
+    ]
+    .into_iter()
+    .filter(|part| !part.is_empty())
+    .collect();
+    edit::summary_of(lang, &parts, volume.summary(lang))
 }
 
 #[cfg(test)]
@@ -206,7 +212,7 @@ mod tests {
 
     #[test]
     fn each_choice_has_its_label_and_loudness() {
-        let labels: Vec<_> = NoiseChoice::ALL.iter().map(|c| c.label()).collect();
+        let labels: Vec<_> = NoiseChoice::ALL.iter().map(|c| c.label(Lang::Es)).collect();
         assert_eq!(labels, ["No", "Suave", "Medio", "Fuerte"]);
         let loudness: Vec<_> = VolumeChoice::ALL.iter().map(|c| c.lufs()).collect();
         assert_eq!(loudness, [-16.0, -14.0, -23.0]);
@@ -216,7 +222,7 @@ mod tests {
 
     #[test]
     fn the_footer_summary_joins_the_choices_that_do_something() {
-        let summary = |n, e, c, v| footer_summary(n, e, c, v);
+        let summary = |n, e, c, v| footer_summary(Lang::Es, n, e, c, v);
         use CharacterChoice::{Natural, Radio};
         assert_eq!(
             summary(

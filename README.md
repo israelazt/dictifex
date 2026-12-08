@@ -16,7 +16,7 @@ O a mano: baja el zip de la [última versión](https://github.com/israelazt/dict
 
 ## Cómo se usa
 
-La ventana tiene dos modos, **Grabar** y **Editar**, y a la derecha el panel de **Tomas** (se esconde con el botón «Tomas»).
+La ventana tiene tres modos, **Grabar**, **Editar** y **Ajustes**, y a la derecha el panel de **Tomas** (se esconde con el botón «Tomas»).
 
 **Grabar.** Elige el micrófono, mira el medidor mientras hablas (verde: bien; naranja: cerca del límite; rojo: demasiado fuerte) y ajusta el volumen de entrada con el deslizador. Pulsa **Grabar**. Cada grabación es una toma nueva que se guarda sola, en un WAV sin compresión.
 
@@ -28,6 +28,8 @@ La ventana tiene dos modos, **Grabar** y **Editar**, y a la derecha el panel de 
 - **Volumen** (Voz en off −16 LUFS, Vídeo −14 LUFS, Emisión −23 LUFS). Deja la voz en ese nivel sin pasar de −1 dB de pico.
 
 Con **Escuchar** (Original o Limpio) oyes la toma como se grabó o ya limpia, al mismo volumen para que la diferencia sea justa. **Exportar** guarda el WAV limpio donde elijas; el original nunca se modifica.
+
+**Ajustes.** El tema (automático, oscuro o claro) y el idioma (automático, inglés o español); en automático siguen a Windows. Desde ahí también se abre el registro de la app.
 
 ### Atajos
 

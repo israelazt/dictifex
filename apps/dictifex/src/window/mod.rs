@@ -107,6 +107,9 @@ impl App {
             self.ui.rename_text = take_name(*id, &self.core).unwrap_or_default();
         }
         self.ui.mic_list_open = false;
+        if action == Action::OpenLog {
+            parts::show_log();
+        }
         self.core.apply(action);
         self.redraw();
     }
@@ -265,7 +268,7 @@ impl ApplicationHandler for App {
                 self.ui.maximized = self.window().is_some_and(Window::is_maximized);
                 self.redraw();
             }
-            WindowEvent::ScaleFactorChanged { .. } => self.redraw(),
+            WindowEvent::ScaleFactorChanged { .. } | WindowEvent::ThemeChanged(_) => self.redraw(),
             WindowEvent::ModifiersChanged(modifiers) => self.modifiers = modifiers.state(),
             WindowEvent::CursorMoved { position, .. } => self.moved(position),
             WindowEvent::CursorLeft { .. } => {

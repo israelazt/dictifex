@@ -51,29 +51,29 @@ impl Core {
         match event {
             AppEvent::Meter => {}
             AppEvent::TakeSaved(n) => {
-                self.toast(toast::saved(n));
+                self.toast(toast::saved(self.model.lang, n));
                 self.finish_recording_view(n);
             }
             AppEvent::TakeDiscarded => {
-                self.toast(toast::DISCARDED);
+                self.toast(toast::DISCARDED.get(self.model.lang));
                 self.model.recording = None;
             }
             AppEvent::MicLost { saved } => {
-                self.toast(toast::MIC_LOST);
+                self.toast(toast::MIC_LOST.get(self.model.lang));
                 self.mic_gone();
                 if let Some(n) = saved {
                     self.finish_recording_view(n);
                 }
             }
             AppEvent::WriteFailed { saved } => {
-                self.toast(toast::WRITE_FAILED);
+                self.toast(toast::WRITE_FAILED.get(self.model.lang));
                 self.model.recording = None;
                 if let Some(n) = saved {
                     self.finish_recording_view(n);
                 }
             }
-            AppEvent::TwoHours => self.toast(toast::TWO_HOURS),
-            AppEvent::TakeDeleted(name) => self.toast(toast::deleted(&name)),
+            AppEvent::TwoHours => self.toast(toast::TWO_HOURS.get(self.model.lang)),
+            AppEvent::TakeDeleted(name) => self.toast(toast::deleted(self.model.lang, &name)),
             AppEvent::ProcessProgress(p) => self.model.processing = Some(p),
             AppEvent::ProcessDone(result) => self.clean_ready(result),
             AppEvent::ProcessFailed(error) => {
@@ -81,7 +81,7 @@ impl Core {
                 self.model.processing = None;
             }
             AppEvent::Exported(file) => {
-                self.toast(toast::exported(&file));
+                self.toast(toast::exported(self.model.lang, &file));
                 self.refresh_takes();
             }
         }

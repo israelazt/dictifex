@@ -130,7 +130,7 @@ fn noise_band(p: &mut Painter<'_>, area: Rect, from: f32, to: f32) {
     p.text(
         label,
         Align::Start,
-        edit::NOISE_SAMPLE,
+        edit::NOISE_SAMPLE.get(p.lang),
         tokens::DATA,
         pal.warning_text,
     );

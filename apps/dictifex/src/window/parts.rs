@@ -7,11 +7,12 @@ use winit::platform::windows::{IconExtWindows, WindowAttributesExtWindows};
 use winit::window::{Icon, WindowAttributes};
 
 use dictifex_app::core::Ports;
-use dictifex_domain::log_info;
 use dictifex_domain::settings::initial_window;
+use dictifex_domain::{log_info, log_warn};
 use dictifex_platform::{
-    data_folder, HoundExporter, HoundTakeFiles, JsonProjectStore, SystemClock, WasapiCapture,
-    WasapiMicLevel, WasapiMicrophones, WasapiPlayer, WindowsLocalTime, WindowsSaveDialog,
+    data_folder, open_log, system_lang, HoundExporter, HoundTakeFiles, JsonProjectStore,
+    SystemClock, WasapiCapture, WasapiMicLevel, WasapiMicrophones, WasapiPlayer, WindowsLocalTime,
+    WindowsSaveDialog,
 };
 use winit::event_loop::ActiveEventLoop;
 use winit::window::Window;
@@ -30,7 +31,15 @@ pub fn ports() -> Result<Ports, String> {
         player: Box::new(WasapiPlayer::new()),
         store: Box::new(JsonProjectStore::new(root)),
         dialog: Box::new(WindowsSaveDialog::new()),
+        system_lang: system_lang(),
     })
+}
+
+/// Shows the log of the app.
+pub fn show_log() {
+    if let Err(error) = data_folder().and_then(|folder| open_log(&folder)) {
+        log_warn!("no se pudo abrir el registro: {error}");
+    }
 }
 
 /// What the frames of the last seconds cost, written to the log while something moves.

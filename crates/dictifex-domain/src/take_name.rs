@@ -1,5 +1,7 @@
 //! The rules for the name of a take (P4).
 
+use crate::i18n::Lang;
+
 use crate::texts::name_error;
 
 /// The longest name, in characters.
@@ -18,12 +20,12 @@ pub enum NameError {
 
 impl NameError {
     /// What to tell the user.
-    pub fn text(self) -> &'static str {
+    pub fn text(self, lang: Lang) -> &'static str {
         match self {
-            Self::Empty => name_error::EMPTY,
-            Self::TooLong => name_error::TOO_LONG,
-            Self::Forbidden => name_error::FORBIDDEN,
-            Self::Taken => name_error::TAKEN,
+            Self::Empty => name_error::EMPTY.get(lang),
+            Self::TooLong => name_error::TOO_LONG.get(lang),
+            Self::Forbidden => name_error::FORBIDDEN.get(lang),
+            Self::Taken => name_error::TAKEN.get(lang),
         }
     }
 }
@@ -100,7 +102,13 @@ mod tests {
 
     #[test]
     fn every_error_has_its_text() {
-        assert_eq!(NameError::Empty.text(), "El nombre no puede estar vacío");
-        assert_eq!(NameError::Taken.text(), "Ya hay una toma con ese nombre");
+        assert_eq!(
+            NameError::Empty.text(crate::i18n::Lang::Es),
+            "El nombre no puede estar vacío"
+        );
+        assert_eq!(
+            NameError::Taken.text(crate::i18n::Lang::Es),
+            "Ya hay una toma con ese nombre"
+        );
     }
 }

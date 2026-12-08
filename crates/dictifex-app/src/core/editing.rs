@@ -10,6 +10,7 @@ use dictifex_domain::model::OpenView;
 use dictifex_domain::modes::{Listen, Mode};
 use dictifex_domain::peaks::Peaks;
 use dictifex_domain::ports::LocalTime as _;
+use dictifex_domain::take::Take;
 use dictifex_domain::texts::edit;
 use dictifex_domain::timecode;
 
@@ -43,11 +44,10 @@ impl Core {
         self.process.close();
         self.clean = None;
         self.export_when_ready = false;
-        let when = recorded_phrase(self.time.now(), take.recorded_at);
         self.model.open = Some(OpenView {
             id,
             name: take.name.clone(),
-            subtitle: edit::subtitle(&timecode::short(take.duration_samples, RATE), &when),
+            subtitle: self.subtitle(&take),
             duration_samples: take.duration_samples,
             rate: RATE,
             peaks: Arc::new(Peaks::default()),
@@ -69,6 +69,14 @@ impl Core {
         self.model.loading = true;
         self.loading = Some(job);
         self.refresh_takes();
+    }
+
+    /// What goes under the name of an open take: how long it is and when it was recorded.
+    pub(super) fn subtitle(&self, take: &Take) -> String {
+        let lang = self.model.lang;
+        let when = recorded_phrase(lang, self.time.now(), take.recorded_at);
+        let length = timecode::short(take.duration_samples, RATE);
+        edit::subtitle(lang, &length, &when)
     }
 
     /// Whether a take is still being read from disk.

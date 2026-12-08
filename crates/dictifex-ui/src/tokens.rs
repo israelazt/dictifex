@@ -24,6 +24,15 @@ pub const DICTIFEX_LIGHT: DictifexPalette = DictifexPalette {
     wave_off: Rgba::hex(0x8FA2AF),
 };
 
+/// The colours of the light theme or of the dark one: the kit's and Dictifex's own.
+pub fn palettes(light: bool) -> (&'static Palette, &'static DictifexPalette) {
+    if light {
+        (&LIGHT, &DICTIFEX_LIGHT)
+    } else {
+        (&DARK, &DICTIFEX_DARK)
+    }
+}
+
 pub const HEADER_H: f32 = 4.0;
 pub const CONTROL_H: f32 = 3.0;
 pub const FOOT_H: f32 = 6.0;
