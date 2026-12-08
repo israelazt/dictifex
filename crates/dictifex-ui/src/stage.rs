@@ -10,7 +10,7 @@ use dictifex_domain::texts::{app, edit, record};
 use dictifex_domain::timecode;
 use fx_ui::draw::{Align, Rect};
 
-use crate::cards::{self, Choice};
+use crate::cards::{self, Choice, Group};
 use crate::focus::{order, FocusKey, GROUP_LISTEN, GROUP_MICS};
 use crate::frame::{main_width, Painter, Target};
 use crate::tokens::{self};
@@ -342,8 +342,7 @@ fn edit_wave(p: &Painter<'_>, model: &Model, open: &OpenView, card: Rect) -> Wav
 
 fn listen_group(p: &mut Painter<'_>, model: &Model, l: &Layout) {
     let pal = p.pal();
-    let btn_w = p.rem(tokens::LISTEN_BTN_W);
-    let choices = vec![
+    let choices = [
         Choice {
             label: edit::ORIGINAL,
             selected: model.listen == Listen::Original,
@@ -357,8 +356,12 @@ fn listen_group(p: &mut Painter<'_>, model: &Model, l: &Layout) {
             action: Action::SetListen(Listen::Limpio),
         },
     ];
-    let place = (order::TOP, GROUP_LISTEN);
-    let group = cards::option_group(p, l.x1, l.control_y, (Some(btn_w), 2.0, place), choices);
+    let look = Group {
+        name: edit::LISTEN_TITLE,
+        dense: false,
+        place: (order::TOP, GROUP_LISTEN),
+    };
+    let group = cards::option_group(p, (l.x1, l.control_y), &look, &choices);
     let label_w = p.width(edit::LISTEN_TITLE, tokens::DATA) + p.rem(1.0);
     let label = Rect::new(group.x - label_w - p.rem(1.0), group.y, label_w, group.h);
     p.text(
