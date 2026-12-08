@@ -34,3 +34,14 @@ lto = "fat"
 codegen-units = 1
 panic = "abort"
 strip = true
+
+# The signal chain is arithmetic over millions of samples: without optimisation its tests
+# take minutes (the alignment probe alone, five). Only these three are optimised in debug.
+[profile.dev.package.dictifex-dsp]
+opt-level = 2
+
+[profile.dev.package.rustfft]
+opt-level = 2
+
+[profile.dev.package.ebur128]
+opt-level = 2
