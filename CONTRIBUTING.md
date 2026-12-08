@@ -30,3 +30,10 @@ es de dibujo o de formato de salida se compara antes y después.
 Propone con evidencia, explica, muestra una vista previa, guarda una copia y permite
 deshacer. Las pruebas que escriben (registro, archivos) usan una rama o carpeta de prueba
 y la dejan vacía.
+
+## La interfaz
+
+Los componentes, los colores y las letras son de [Fexarium Kit](https://github.com/israelazt/fexarium-kit).
+Lo que falte en el kit se arregla en el kit, no aquí. Los colores y las medidas propias van
+solo en `crates/dictifex-ui/src/tokens.rs`. Los iconos son siempre de Lucide: se nombran en
+`icons.rs` y se vuelve a cortar la fuente con el guion del kit (la orden está en `THIRD_PARTY.md`).

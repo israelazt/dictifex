@@ -17,7 +17,7 @@ Cada una trae sus propias dependencias, todas de código abierto con licencia MI
 
 ## Saira Condensed: SIL Open Font License 1.1
 
-La letra de la interfaz va dentro del programa (pesos Medium, SemiBold, Bold y ExtraBold). No se instala en el sistema.
+La letra de la interfaz va dentro del programa (pesos Medium, SemiBold, Bold y ExtraBold). No se instala en el sistema. Llega con `fx-assets`, de [Fexarium Kit](https://github.com/israelazt/fexarium-kit), recortada a los caracteres que usa la familia.
 
 ```text
 Copyright 2016 The Saira Project Authors (omnibus.type@gmail.com), with reserved font name "Saira".
@@ -117,7 +117,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ## Lucide: licencia ISC
 
-Los iconos son de [Lucide](https://lucide.dev), recortados a los que usa la interfaz y metidos en una fuente.
+Los iconos son de [Lucide](https://lucide.dev), recortados a los que usan la interfaz y Fexarium Kit, y metidos en una fuente. Para volver a cortarla, con el kit en la carpeta de al lado: `python ../fexarium-kit/tools/subset_fonts.py icons --out crates/dictifex-platform/assets/fonts/lucide.ttf --icons-from crates/dictifex-ui/src/icons.rs`.
 
 ```text
 ISC License

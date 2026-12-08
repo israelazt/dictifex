@@ -74,6 +74,7 @@ fn each_crate_depends_only_on_what_the_layers_allow() {
                 "hound",
                 "serde_json",
                 "fx-win",
+                "fx-assets",
             ],
         ),
         ("dictifex-dsp", &["rustfft", "ebur128"]),

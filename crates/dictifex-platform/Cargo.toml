@@ -13,6 +13,8 @@ workspace = true
 dictifex-domain = { path = "../dictifex-domain" }
 hound.workspace = true
 serde_json.workspace = true
+# The fonts of Fexarium Kit, until the painter is the kit's too.
+fx-assets.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 # The Windows painter of Fexarium Kit.

@@ -8,6 +8,8 @@ mod clock;
 #[cfg(windows)]
 mod data_folder;
 mod exporter;
+#[cfg(test)]
+mod icon_font_tests;
 #[cfg(windows)]
 mod local_time;
 mod log_console;

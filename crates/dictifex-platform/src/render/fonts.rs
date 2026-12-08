@@ -15,13 +15,13 @@ pub const WORDS: &str = "Saira";
 /// The family of the icons.
 pub const ICONS: &str = "lucide";
 
-const FILES: [&[u8]; 5] = [
-    include_bytes!("../../assets/fonts/SairaCondensed-Medium.ttf"),
-    include_bytes!("../../assets/fonts/SairaCondensed-SemiBold.ttf"),
-    include_bytes!("../../assets/fonts/SairaCondensed-Bold.ttf"),
-    include_bytes!("../../assets/fonts/SairaCondensed-ExtraBold.ttf"),
-    include_bytes!("../../assets/fonts/lucide.ttf"),
-];
+/// The icons Dictifex and the kit draw, cut from Lucide.
+const LUCIDE: &[u8] = include_bytes!("../../assets/fonts/lucide.ttf");
+
+/// The words of Fexarium Kit and the icons.
+fn files() -> impl Iterator<Item = &'static [u8]> {
+    fx_assets::SAIRA.into_iter().chain([LUCIDE])
+}
 
 fn failed(call: &'static str) -> impl Fn(windows::core::Error) -> String {
     move |error| format!("{call}: {error}")
@@ -77,7 +77,7 @@ fn collection(
     // SAFETY: a plain call on a live factory.
     let builder =
         unsafe { factory.CreateFontSetBuilder() }.map_err(failed("CreateFontSetBuilder"))?;
-    for bytes in FILES {
+    for bytes in files() {
         let length = u32::try_from(bytes.len()).map_err(|_| "a font is too large".to_string())?;
         // SAFETY: the bytes are static, so they outlive the file that points at them, and
         // `length` is theirs.

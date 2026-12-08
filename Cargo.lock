@@ -303,6 +303,7 @@ name = "dictifex-platform"
 version = "0.1.0"
 dependencies = [
  "dictifex-domain",
+ "fx-assets",
  "fx-win",
  "hound",
  "serde_json",
