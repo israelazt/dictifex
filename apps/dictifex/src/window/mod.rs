@@ -32,8 +32,20 @@ const RECORD_FRAME: Duration = Duration::from_millis(33);
 /// Two clicks on the bar this close in time maximize the window.
 const DOUBLE_CLICK: Duration = Duration::from_millis(400);
 
-/// Opens the window and stays until it is closed.
-pub fn run() -> Result<(), String> {
+/// Opens the window and stays until it is closed; what goes wrong is left in the log of the
+/// data folder, and ends the program with an error.
+pub fn open() {
+    match dictifex_platform::data_folder() {
+        Ok(folder) => dictifex_platform::install_file_log(&folder),
+        Err(_) => dictifex_platform::install_stderr_log(),
+    }
+    if let Err(error) = run() {
+        log_error!("{error}");
+        std::process::exit(1);
+    }
+}
+
+fn run() -> Result<(), String> {
     let core = Core::new(parts::ports()?)?;
     let events = EventLoop::new().map_err(|e| format!("no event loop: {e}"))?;
     events.set_control_flow(ControlFlow::Wait);

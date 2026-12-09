@@ -1,4 +1,5 @@
 dictifex.exe
+dictifexw.exe
 fexarium.json
 LICENSE
 README.md

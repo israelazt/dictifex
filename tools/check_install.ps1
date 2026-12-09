@@ -31,6 +31,13 @@ try {
     foreach ($command in $manifest.commands) {
         if (-not (Test-Path (Join-Path $install $command.path))) { throw "the zip lacks $($command.path)" }
     }
+    # The Start menu opens a program without a console: subsystem 2 of the PE header, not 3.
+    foreach ($shortcut in $manifest.shortcuts) {
+        $bytes = [IO.File]::ReadAllBytes((Join-Path $install $shortcut.target))
+        $pe = [BitConverter]::ToInt32($bytes, 0x3C)
+        $subsystem = [BitConverter]::ToUInt16($bytes, $pe + 24 + 68)
+        if ($subsystem -ne 2) { throw "$($shortcut.target) would open a console (subsystem $subsystem)" }
+    }
     Write-Output "unpacked  $((Get-ChildItem $install).Name -join ', ')"
 
     Set-Location $install

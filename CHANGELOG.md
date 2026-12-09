@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.2.1
+
+- Al abrir Dictifex desde el menú Inicio ya no aparece una terminal detrás: el acceso directo usa `dictifexw.exe`. El comando `dictifex` sigue igual.
+
 ## 0.2.0
 
 Luminifex puede pedirle a Dictifex que limpie la voz de sus tomas, y la interfaz usa Fexarium Kit, la misma de toda la familia.

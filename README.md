@@ -12,7 +12,7 @@ Con [Fexarium](https://github.com/israelazt/fexarium), el instalador de la famil
 fexarium install israelazt/dictifex
 ```
 
-O a mano: baja el zip de la [última versión](https://github.com/israelazt/dictifex/releases/latest), descomprímelo donde quieras y abre `dictifex.exe`. No hace falta instalar nada más. El `.sha256` que va junto al zip sirve para comprobar la descarga.
+O a mano: baja el zip de la [última versión](https://github.com/israelazt/dictifex/releases/latest), descomprímelo donde quieras y abre `dictifexw.exe` (`dictifex.exe` es el de la consola). No hace falta instalar nada más. El `.sha256` que va junto al zip sirve para comprobar la descarga.
 
 ## Cómo se usa
 

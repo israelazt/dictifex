@@ -24,15 +24,7 @@ fn main() {
         }
     };
     if matches!(command, Command::Window) {
-        // The window leaves its log in the data folder; the console commands only talk.
-        match dictifex_platform::data_folder() {
-            Ok(folder) => dictifex_platform::install_file_log(&folder),
-            Err(_) => install_stderr_log(),
-        }
-        if let Err(error) = window::run() {
-            dictifex_domain::log_error!("{error}");
-            std::process::exit(1);
-        }
+        window::open();
         return;
     }
     install_stderr_log();
