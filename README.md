@@ -8,135 +8,142 @@
 <h1 align="center">Dictifex</h1>
 
 <p align="center">
-  <b>Graba tu voz, limpia el ruido y deja el volumen listo para publicar.</b><br>
-  Una app de Windows, ligera y de código abierto, para voz en off, podcasts y vídeos.
+  <b>Record your voice, remove the noise and leave the volume ready to publish.</b><br>
+  A light, open source Windows app for voice-overs, podcasts and videos.
 </p>
 
 <p align="center">
-  <img alt="Windows 10 y 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0A121A?style=flat-square">
-  <img alt="Escrita en Rust" src="https://img.shields.io/badge/Rust-stable-0A121A?style=flat-square">
-  <img alt="Licencia MIT" src="https://img.shields.io/badge/license-MIT-00E5A8?style=flat-square">
+  <img alt="Windows 10 and 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0A121A?style=flat-square">
+  <img alt="Written in Rust" src="https://img.shields.io/badge/Rust-stable-0A121A?style=flat-square">
+  <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-00E5A8?style=flat-square">
 </p>
 
-No hace falta saber de edición de audio: grabas, eliges cuánto ruido quitar y a qué volumen la quieres, y exportas un WAV.
+You do not need to know audio editing: record, choose how much noise to remove and how loud you want it, and export a WAV.
 
-## Qué hace
+## What it does
 
-- **Graba** desde el micrófono que elijas, con medidor de nivel y control del volumen de entrada. Cada toma se guarda sola, sin compresión.
-- **Limpia:** quita el ruido de fondo y el eco de la sala, y le da carácter a la voz.
-- **Nivela** al volumen que pide cada destino (voz en off, vídeo o emisión), sin saturar.
-- **Compara** el original con el resultado, al mismo volumen.
-- **Exporta** un WAV limpio. El original nunca se modifica.
-- **Cabe en media pantalla**, para tenerla al lado mientras grabas otra cosa.
-- **Limpia la voz de las tomas de Luminifex**, sin abrir la ventana.
-- **Funciona sin internet:** nada sale de tu equipo.
-- En **español e inglés**, con tema claro u oscuro, y se maneja entera con el teclado.
+- **Records** from the microphone you choose, with a level meter and control of the input volume. Every take saves itself, uncompressed.
+- **Cleans:** removes background noise and room echo, and gives the voice some character.
+- **Levels** to what each destination asks for (voice-over, video or broadcast), without clipping.
+- **Compares** the original with the result at the same volume.
+- **Exports** a clean WAV. The original is never changed.
+- **Fits in half a screen**, to keep beside you while you record something else.
+- **Cleans the voice of Luminifex takes**, without opening the window.
+- **Works offline:** nothing leaves your computer.
+- In **English and Spanish**, with a light or dark theme, and fully usable from the keyboard.
 
-## Instalar
+## Install
 
-Con [Fexarium](https://github.com/israelazt/fexarium), el instalador de la familia:
+With [Fexarium](https://github.com/israelazt/fexarium), the family's installer:
 
 ```
 fexarium install dictifex
 ```
 
-O a mano: baja el zip de la [última versión](https://github.com/israelazt/dictifex/releases/latest), descomprímelo donde quieras y abre `dictifexw.exe` (`dictifex.exe` es el de la consola; en la 0.2.0 solo está este). No hace falta instalar nada más. El `.sha256` que va junto al zip sirve para comprobar la descarga.
+Or by hand: download the zip of the [latest release](https://github.com/israelazt/dictifex/releases/latest), unpack it anywhere and open `dictifexw.exe` (`dictifex.exe` is the console one, and the only one in 0.2.0). Nothing else needs installing. The `.sha256` next to the zip checks the download.
 
-## Cómo se usa
+## How to use it
 
-La ventana tiene tres modos, **Grabar**, **Editar** y **Ajustes**, y a la derecha el panel de **Tomas**, que se esconde y se muestra con su botón de la cabecera.
+The window has three modes, **Record**, **Edit** and **Settings**, and on the right the **Takes** panel, shown and hidden with its button in the header.
 
-**Grabar.** Elige el micrófono, mira el medidor mientras hablas (verde: bien; naranja: cerca del límite; rojo: demasiado fuerte) y ajusta el volumen de entrada con el deslizador. **Probar nivel** te pide hablar unos segundos para mirarlo antes de empezar. Pulsa **Grabar**. Cada grabación es una toma nueva que se guarda sola, en un WAV sin compresión; mientras grabas, **Descartar** la tira.
+**Record.** Choose the microphone, watch the meter while you speak (green: good; orange: close to the limit; red: too loud) and set the input volume with the slider. **Check level** asks you to speak for a few seconds before you start. Press **Record**. Each recording is a new take that saves itself as an uncompressed WAV; while recording, **Discard** throws it away.
 
-**Tomas.** Cada fila dice cuánto dura la toma y en qué estado está. Al pasar el ratón por encima puedes renombrarla o borrarla; antes de borrar pide confirmación, y lo borrado va a una papelera.
+**Takes.** Each row says how long the take is and what state it is in. Hover over it to rename or delete it; deleting asks first, and what is deleted goes to a bin.
 
-**Editar.** Abre una toma del panel. Verás su onda y cuatro tarjetas; cada cambio se aplica al momento y se guarda con la toma:
+**Edit.** Open a take from the panel. You see its waveform and four cards; every change applies at once and is saved with the take:
 
-- **Quitar ruido** (No, Suave, Medio, Fuerte). Aprende el ruido de fondo del primer silencio de la toma, así que deja un segundo sin hablar al empezar. La tarjeta dice cuánto bajó el ruido respecto a la voz.
-- **Quitar eco** (No, Suave, Medio, Fuerte). Baja el eco de la sala que sigue a cada frase. Más fuerte puede sonar apagado.
-- **Carácter de voz** (Natural, Cálida, Radio). Natural deja la voz como se grabó; Cálida añade graves y quita brillo; Radio la deja cercana y densa.
-- **Volumen** (Voz en off −16 LUFS, Vídeo −14 LUFS, Emisión −23 LUFS). Deja la voz en ese nivel sin pasar de −1 dB de pico.
+- **Remove noise** (Off, Soft, Medium, Strong). It learns the background noise from the first silence of the take, so stay quiet for a second at the start. The card says how far the noise dropped below the voice.
+- **Remove echo** (Off, Soft, Medium, Strong). Lowers the room echo that follows each sentence. Stronger can sound muffled.
+- **Voice character** (Natural, Warm, Radio). Natural leaves the voice as recorded; Warm adds low end and removes sparkle; Radio makes it close and dense.
+- **Volume** (Voice-over −16 LUFS, Video −14 LUFS, Broadcast −23 LUFS). Brings the voice to that level without peaking over −1 dB.
 
-Con **Escuchar** (Original o Limpio) oyes la toma como se grabó o ya limpia, al mismo volumen para que la diferencia sea justa. **Exportar** guarda el WAV limpio donde elijas; el original nunca se modifica.
+**Listen** (Original or Clean) plays the take as recorded or already cleaned, at the same volume so the comparison is fair. **Export** saves the clean WAV wherever you choose.
 
-**Ajustes.** El tema (automático, oscuro o claro) y el idioma (automático, inglés o español); en automático siguen a Windows. Desde ahí también se abre el registro de la app.
+**Settings.** The theme (automatic, dark or light) and the language (automatic, English or Spanish); on automatic both follow Windows. The app's log opens from there too.
 
-### A media pantalla
+### Half a screen
 
-Cuando la ventana es casi tan alta como ancha, o más (por ejemplo, ocupando medio monitor), Grabar se queda en el centro: la onda se reduce a una franja que se bordea en rojo mientras graba, y las tomas empiezan plegadas. Al volver a una ventana ancha, el panel queda como lo tenías. *Llega con la 0.2.1.*
+When the window is nearly as tall as it is wide, or taller (taking half a monitor, for example), Record stays in the middle: the waveform shrinks to a strip with a red edge while recording, and the takes start hidden. Back in a wide window, the panel is as you left it. *Coming in 0.2.1.*
 
-### Atajos
+### Shortcuts
 
-| Tecla | Hace |
+| Key | Does |
 |---|---|
-| `Espacio` | Escuchar o pausar (en Editar) |
-| `Ctrl+R` | Grabar o detener (en Grabar) |
-| `Ctrl+E` | Exportar (en Editar) |
-| `F2` / `Supr` | Renombrar / borrar la toma abierta |
-| `Tab`, `Mayús+Tab` | Pasar el foco al siguiente o al anterior control |
-| `←` `→` | Cambiar de opción en un grupo; mover el deslizador (1 %, o 10 % con `Mayús`) |
-| `Intro` / `Espacio` | Pulsar el control con el foco |
-| `Esc` | Cerrar el selector o cancelar renombrar o borrar |
+| `Space` | Play or pause (in Edit) |
+| `Ctrl+R` | Record or stop (in Record) |
+| `Ctrl+E` | Export (in Edit) |
+| `F2` / `Del` | Rename / delete the open take |
+| `Tab`, `Shift+Tab` | Focus the next or the previous control |
+| `←` `→` | Change the option in a group; move the slider (1 %, or 10 % with `Shift`) |
+| `Enter` / `Space` | Press the focused control |
+| `Esc` | Close the selector, or cancel renaming or deleting |
 
-## Desde la consola
+## From the console
 
-`dictifex` sin argumentos abre la ventana. Con argumentos hace lo que dice y sale:
+`dictifex` with no arguments opens the window. With arguments it does what they say and exits. The console speaks Spanish for now, and so do the option values.
 
 ```
 dictifex devices
-dictifex record prueba.wav --seconds 10 --mic "RØDE"
-dictifex measure prueba.wav
-dictifex process prueba.wav limpia.wav --noise medio --echo suave --voice calida --target voz
+dictifex record test.wav --seconds 10 --mic "RØDE"
+dictifex measure test.wav
+dictifex process test.wav clean.wav --noise medio --echo suave --voice calida --target voz
 dictifex status --json
 dictifex --version
 ```
 
-- `devices` lista los micrófonos.
-- `record` graba N segundos (10 por defecto) en un WAV; `--mic` elige el micrófono por parte de su nombre.
-- `measure` dice la sonoridad, el pico verdadero y dónde está el primer silencio.
-- `process` aplica la misma cadena que la ventana: `--noise` y `--echo` (no, suave, medio, fuerte), `--voice` (natural, calida, radio) y `--target` (voz, video, emision). No escribe sobre un archivo que ya existe sin `--replace`.
-- `status` comprueba que la app funciona; `help` lista todo.
+- `devices` lists the microphones.
+- `record` records N seconds (10 by default) to a WAV; `--mic` picks the microphone by part of its name.
+- `measure` reports loudness, true peak and where the first silence is.
+- `process` runs the same chain as the window. It does not overwrite an existing file without `--replace`.
 
-## Limpiar la voz de una toma de Luminifex
+  | Option | Values | Meaning |
+  |---|---|---|
+  | `--noise`, `--echo` | `no`, `suave`, `medio`, `fuerte` | off, soft, medium, strong |
+  | `--voice` | `natural`, `calida`, `radio` | natural, warm, radio |
+  | `--target` | `voz`, `video`, `emision` | voice-over, video, broadcast |
 
-[Luminifex](https://github.com/israelazt/luminifex) graba cada toma del Creador en una carpeta, con el micrófono aparte en `audio-mic.wav`. Con su selector **Micrófono: Dictifex** lo hace solo. A mano, para una toma ya grabada:
+- `status` checks that the app works; `help` lists everything.
+
+## Cleaning the voice of a Luminifex take
+
+[Luminifex](https://github.com/israelazt/luminifex) records each Creator take in a folder, with the microphone apart in `audio-mic.wav`. With its **Microphone: Dictifex** selector this happens by itself. By hand, for a take already recorded:
 
 ```
 dictifex process "C:\Videos\Luminifex\Toma 2026-12-08" --target video
 ```
 
-Aparece `audio-mic-limpio.wav` junto al original, con el mismo número de muestras y sin desplazamiento. El original no se toca. Deja un segundo sin hablar al empezar para que aprenda el ruido de fondo.
+`audio-mic-limpio.wav` appears beside the original, with the same number of samples and no offset. The original is not touched. Stay quiet for a second at the start so it can learn the background noise.
 
-Con `--json`, la respuesta es una línea que otro programa puede leer (el formato está en `crates/dictifex-app/tests/data/dictifex-process.json`). Si falla, la línea lleva `"error"` y el programa sale con código 1.
+With `--json` the answer is one line another program can read (the format is in `crates/dictifex-app/tests/data/dictifex-process.json`). On failure the line carries `"error"` and the program exits with code 1.
 
-## Dónde guarda las cosas
+## Where it keeps things
 
-Todo está en `%LOCALAPPDATA%\Fexarium\Dictifex\`:
+Everything is in `%LOCALAPPDATA%\Fexarium\Dictifex\`:
 
-- `Proyectos\Mis tomas\Tomas\` las tomas (WAV de 48 kHz, 24 bits, mono) y `proyecto.json` con sus nombres y elecciones.
-- `Proyectos\Mis tomas\Papelera\` lo que borras: nada se elimina de verdad en la v1; para vaciarla, borra la carpeta.
-- `settings.json` el micrófono, la carpeta de la última exportación, el tema, el idioma, el panel y el tamaño de la ventana.
-- `dictifex.log` y `dictifex.old.log` el registro del programa (se reinicia al llegar a 1 MB).
+- `Proyectos\Mis tomas\Tomas\`: the takes (48 kHz, 24-bit, mono WAV) and `proyecto.json` with their names and choices.
+- `Proyectos\Mis tomas\Papelera\`: what you delete. Nothing is really removed in v1; to empty it, delete the folder.
+- `settings.json`: the microphone, the last export folder, the theme, the language, the panel and the window size.
+- `dictifex.log` and `dictifex.old.log`: the program's log (it starts over at 1 MB).
 
-Si cierras la ventana mientras grabas, la toma se guarda; si se va la luz, se recupera al abrir. Si el disco falla grabando, la grabación se detiene, se guarda lo que había y la app lo dice.
+If you close the window while recording, the take is saved; if the power goes, it is recovered on the next start. If the disk fails while recording, it stops, keeps what there was and says so.
 
-## Privacidad
+## Privacy
 
-Las grabaciones se quedan en esa carpeta, **sin cifrar**, y **nada sale del equipo**: Dictifex no usa la red. El registro guarda avisos y errores del programa: nombres de archivos de tomas (`toma-0007.wav`), rutas de carpetas (que pueden llevar tu nombre de usuario de Windows), el identificador del micrófono y tiempos de dibujo. No guarda audio.
+Recordings stay in that folder, **unencrypted**, and **nothing leaves your computer**: Dictifex does not use the network. The log holds the program's warnings and errors: take file names (`toma-0007.wav`), folder paths (which may include your Windows user name), the microphone's identifier and drawing times. It holds no audio.
 
-## Si el micrófono suena «tratado»
+## If the microphone sounds "processed"
 
-Dictifex pide a Windows el modo RAW, que evita la cancelación de ruido y el control automático de ganancia del sistema; el registro dice si el micrófono lo admitió (`RAW: true`). Si no lo admite, desactiva las mejoras a mano: **Configuración → Sistema → Sonido → tu micrófono → Mejoras de audio → Desactivado** (en Windows 10: Panel de control de sonido → Grabación → Propiedades → Mejoras).
+Dictifex asks Windows for RAW mode, which bypasses the system's noise suppression and automatic gain; the log says whether the microphone accepted it (`RAW: true`). If it did not, turn the enhancements off by hand: **Settings → System → Sound → your microphone → Audio enhancements → Off** (on Windows 10: Sound control panel → Recording → Properties → Enhancements).
 
-## Hecha con
+## Built with
 
-[Rust](https://www.rust-lang.org) y [Fexarium Kit](https://github.com/israelazt/fexarium-kit), la misma interfaz de toda la familia.
+[Rust](https://www.rust-lang.org) and [Fexarium Kit](https://github.com/israelazt/fexarium-kit), the interface the whole family shares.
 
-## Compilar
+## Build from source
 
 ```
 cargo build --release
 target\release\dictifex.exe help
 ```
 
-Antes de cada commit: `powershell -File tools/check.ps1` (formato, clippy sin avisos y tests, guardas incluidas). `tools/ship.ps1 -Message "..."` hace el commit y el push solo si todo está en verde. Para contribuir, lee `CONTRIBUTING.md`. La arquitectura está en `ARCHITECTURE.md` y las licencias de terceros, en `THIRD_PARTY.md`.
+Before every commit: `powershell -File tools/check.ps1` (format, clippy with no warnings and tests, guards included). `tools/ship.ps1 -Message "..."` commits and pushes only if everything is green. To contribute, read `CONTRIBUTING.md`. The architecture is in `ARCHITECTURE.md` and third-party licenses in `THIRD_PARTY.md`.
