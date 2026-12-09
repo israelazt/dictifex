@@ -40,6 +40,8 @@ pub const PANEL_W: f32 = 22.0;
 pub const OUTER: f32 = 2.0;
 pub const WAVE_MIN_H: f32 = 6.0;
 pub const RULER_H: f32 = 2.0;
+/// The waveform of half a screen: enough to see that it is recording.
+pub const STRIP_H: f32 = 7.0;
 pub const MIC_MIN_W: f32 = 16.0;
 /// The row of the input volume under the meter.
 pub const LEVEL_ROW_H: f32 = 3.0;

@@ -13,6 +13,7 @@ mod meter;
 mod mics;
 mod panel;
 mod settings;
+mod shape;
 mod stage;
 mod toast;
 mod wave;
@@ -29,6 +30,7 @@ pub use fx_ui::arena::value_at as slider_level;
 pub use fx_ui::arena::WindowButton;
 pub use fx_ui::draw::Hit;
 pub use fx_ui::draw::Rect;
+pub use shape::is_half;
 
 #[cfg(test)]
 mod keys_tests;

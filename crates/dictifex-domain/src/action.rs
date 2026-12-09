@@ -26,6 +26,8 @@ pub enum Action {
     Seek(usize),
     Export,
     TogglePanel,
+    /// The window took, or left, the shape of half a screen: there the takes start hidden.
+    SetNarrow(bool),
     /// The window is closing at this size, in logical pixels: it is remembered.
     WindowClosed {
         size: (u32, u32),

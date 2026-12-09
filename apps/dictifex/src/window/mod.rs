@@ -277,6 +277,11 @@ impl ApplicationHandler for App {
             WindowEvent::RedrawRequested => self.paint(),
             WindowEvent::Resized(size) => {
                 self.resized(size.width, size.height);
+                let half = dictifex_ui::is_half((size.width as i32, size.height as i32));
+                // Minimized, the window has no size and no shape.
+                if size.width > 0 {
+                    self.core.apply(Action::SetNarrow(half));
+                }
                 self.ui.maximized = self.window().is_some_and(Window::is_maximized);
                 self.redraw();
             }

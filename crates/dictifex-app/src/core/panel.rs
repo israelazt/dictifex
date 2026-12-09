@@ -12,6 +12,7 @@ impl Core {
     pub(super) fn apply_to_panel(&mut self, action: Action) {
         match action {
             Action::TogglePanel => self.toggle_panel(),
+            Action::SetNarrow(narrow) => self.set_narrow(narrow),
             Action::StartRename(id) => self.start_rename(id),
             Action::CommitRename(name) => self.commit_rename(&name),
             Action::CancelRename => self.model.renaming = None,
@@ -39,8 +40,21 @@ impl Core {
         self.model.next_number = self.project.next_number;
     }
 
+    /// In half a screen the takes are out of sight until asked for; back to a whole one, the
+    /// panel is as it was left there.
+    fn set_narrow(&mut self, narrow: bool) {
+        if self.narrow != narrow {
+            self.narrow = narrow;
+            self.model.panel_open = !narrow && self.settings.panel_open;
+        }
+    }
+
     fn toggle_panel(&mut self) {
         self.model.panel_open = !self.model.panel_open;
+        // What is done in half a screen does not change how a whole one is left.
+        if self.narrow {
+            return;
+        }
         self.settings.panel_open = self.model.panel_open;
         self.save_settings();
     }

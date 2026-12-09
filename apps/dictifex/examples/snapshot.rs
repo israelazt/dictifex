@@ -39,6 +39,10 @@ fn main() {
     if after("--lang").is_some_and(|l| l == "en") {
         model.lang = dictifex_domain::i18n::Lang::En;
     }
+    // As the program does it: in half a screen the takes start hidden (`--takes` shows them).
+    if dictifex_ui::is_half((pw, ph)) {
+        model.panel_open = args.iter().any(|a| a == "--takes");
+    }
     let (palette, own) = tokens::palettes(light);
     // `--scroll max` shows the bottom of a column that does not fit (V7).
     let scroll = after("--scroll").map_or(0, |s| s.parse().unwrap_or(i32::MAX));

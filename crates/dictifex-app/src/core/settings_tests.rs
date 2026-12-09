@@ -39,6 +39,22 @@ fn the_language_changes_at_once_and_auto_goes_back_to_windows() {
 }
 
 #[test]
+fn half_a_screen_hides_the_takes_and_does_not_change_what_is_remembered() {
+    let mut rig = Rig::new();
+    assert!(rig.core.model().panel_open);
+    rig.act(Action::SetNarrow(true));
+    assert!(!rig.core.model().panel_open);
+    rig.act(Action::TogglePanel);
+    // The same shape again does not close what was just opened.
+    rig.act(Action::SetNarrow(true));
+    assert!(rig.core.model().panel_open);
+    rig.act(Action::TogglePanel);
+    rig.act(Action::SetNarrow(false));
+    assert!(rig.core.model().panel_open);
+    assert!(rig.store.settings().panel_open);
+}
+
+#[test]
 fn the_theme_and_the_language_are_remembered() {
     let mut rig = Rig::new();
     rig.act(Action::SetTheme(ThemeMode::Light));

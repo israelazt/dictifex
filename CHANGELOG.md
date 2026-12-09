@@ -2,6 +2,7 @@
 
 ## 0.2.1
 
+- Con la ventana a media pantalla (casi tan alta como ancha, o más), Grabar queda en el centro con la onda reducida a una franja, que se bordea en rojo mientras graba, y las tomas empiezan plegadas.
 - Al abrir Dictifex desde el menú Inicio ya no aparece una terminal detrás: el acceso directo usa `dictifexw.exe`. El comando `dictifex` sigue igual.
 
 ## 0.2.0

@@ -58,7 +58,12 @@ pub(crate) fn draw(p: &mut Painter<'_>, model: &Model) {
         },
         target: Target::Do(Action::TogglePanel),
     }];
-    let status = app::status(p.lang, &model.project_name, 48, 24);
+    // Half a screen has no room for it between the modes and the buttons.
+    let status = if crate::shape::is_half(p.cx.size) {
+        String::new()
+    } else {
+        app::status(p.lang, &model.project_name, 48, 24)
+    };
     let header = Header {
         logo: Some(Logo {
             // Inside the app the mark is the full one, at any size (brand guide).

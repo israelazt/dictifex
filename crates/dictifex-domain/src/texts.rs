@@ -37,6 +37,7 @@ pub mod app {
 /// The record mode.
 pub mod record {
     use super::{Lang, Text};
+    pub const RECORDING: Text = Text::new("GRABANDO", "RECORDING");
     pub const READY: Text = Text::new(
         "Lista para grabar. Haz una prueba de nivel",
         "Ready to record. Do a level check",

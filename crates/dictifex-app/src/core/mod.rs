@@ -74,6 +74,8 @@ pub struct Core {
     export_when_ready: bool,
     /// The take that is being read from disk.
     loading: Option<OpenJob>,
+    /// The window has the shape of half a screen.
+    narrow: bool,
 }
 
 impl Core {
@@ -116,6 +118,7 @@ impl Core {
             clean: None,
             export_when_ready: false,
             loading: None,
+            narrow: false,
         };
         core.start();
         Ok(core)

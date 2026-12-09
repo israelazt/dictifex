@@ -14,6 +14,7 @@ use crate::cards::{self, Group};
 use crate::focus::{order, GROUP_LISTEN};
 use crate::frame::{main_width, Painter, Target};
 use crate::mics;
+use crate::shape::is_half;
 use crate::tokens;
 use crate::wave::{self, WaveSpec};
 
@@ -112,7 +113,8 @@ fn titles(p: &mut Painter<'_>, l: &Layout, title: &str, subtitle: &str) {
 
 // ---- record
 
-fn draw_record(p: &mut Painter<'_>, model: &Model, l: &Layout) {
+/// The title, the microphone and the line under them, at the top of the record mode.
+fn record_head(p: &mut Painter<'_>, model: &Model, l: &Layout) {
     let (title, subtitle) = match &model.recording {
         Some(rec) => (
             timecode::short(rec.elapsed_samples, RATE),
@@ -123,8 +125,16 @@ fn draw_record(p: &mut Painter<'_>, model: &Model, l: &Layout) {
     titles(p, l, &title, &subtitle);
     let subtitle_end = l.x0 + p.width(&subtitle, tokens::DATA);
     mic_select(p, model, l, subtitle_end);
+}
+
+fn draw_record(p: &mut Painter<'_>, model: &Model, l: &Layout) {
     // The card has two rows: the meter and the input volume.
     let meter_h = p.rem(tokens::FOOT_H + tokens::LEVEL_ROW_H);
+    if is_half(p.cx.size) {
+        draw_record_half(p, model, l, meter_h);
+        return;
+    }
+    record_head(p, model, l);
     let meter = Rect::new(l.x0, l.limit - meter_h, l.x1 - l.x0, meter_h);
     let card = Rect::new(
         l.x0,
@@ -134,6 +144,61 @@ fn draw_record(p: &mut Painter<'_>, model: &Model, l: &Layout) {
     );
     wave::draw(p, card, &record_wave(p, model, card));
     crate::meter::draw(p, model, meter);
+}
+
+/// Half a screen: the waveform is only a strip that tells it is recording, and what there is
+/// sits in the middle. The list of microphones is drawn last, over the rest.
+fn draw_record_half(p: &mut Painter<'_>, model: &Model, l: &Layout, meter_h: i32) {
+    let (strip_h, gap) = (p.rem(tokens::STRIP_H), p.rem(1.0));
+    let total = l.wave_y - l.title_y + strip_h + gap + meter_h;
+    let down = ((l.limit - l.title_y - total) / 2).max(0);
+    let lowered = Layout {
+        title_y: l.title_y + down,
+        control_y: l.control_y + down,
+        wave_y: l.wave_y + down,
+        ..*l
+    };
+    let strip = Rect::new(l.x0, lowered.wave_y, l.x1 - l.x0, strip_h);
+    recording_strip(p, model, strip);
+    let meter = Rect::new(l.x0, strip.bottom() + gap, strip.w, meter_h);
+    crate::meter::draw(p, model, meter);
+    record_head(p, model, &lowered);
+}
+
+/// The strip of half a screen. While recording it has a red edge and says so.
+fn recording_strip(p: &mut Painter<'_>, model: &Model, strip: Rect) {
+    if model.recording.is_none() {
+        wave::draw(p, strip, &record_wave(p, model, strip));
+        return;
+    }
+    let pal = p.pal();
+    p.fill(strip, pal.panel);
+    let word = record::RECORDING.get(p.lang);
+    let label_w = p.width(word, tokens::TITLE) + p.rem(1.0);
+    let dot = p.rem(1.0);
+    let left = strip.x + p.rem(1.25);
+    p.fill(
+        Rect::new(left, strip.y + (strip.h - dot) / 2, dot, dot),
+        pal.rec_dot,
+    );
+    let label = Rect::new(left + dot + p.rem(0.75), strip.y, label_w, strip.h);
+    p.text(label, Align::Start, word, tokens::TITLE, pal.text);
+    let card = Rect::new(
+        label.right(),
+        strip.y,
+        strip.right() - label.right(),
+        strip.h,
+    );
+    wave::draw(p, card, &record_wave(p, model, card));
+    let line = p.px(tokens::STROKE_MARK);
+    for edge in [
+        Rect::new(strip.x, strip.y, strip.w, line),
+        Rect::new(strip.x, strip.bottom() - line, strip.w, line),
+        Rect::new(strip.x, strip.y, line, strip.h),
+        Rect::new(strip.right() - line, strip.y, line, strip.h),
+    ] {
+        p.fill(edge, pal.rec_dot);
+    }
 }
 
 /// What the live waveform shows (V12): 30 s, growing by 10 s, with the head at the end of what is
