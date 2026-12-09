@@ -1,23 +1,23 @@
-# Software de terceros
+# Third-party software
 
-El código de Dictifex es MIT (ver `LICENSE`). Lo que sigue es de otros y conserva su licencia. Dictifex no lleva DLL ni programas aparte: todo va dentro de `dictifex.exe`.
+Dictifex's code is MIT (see `LICENSE`). What follows belongs to others and keeps its own license. Dictifex ships no DLLs or separate programs: everything is inside `dictifex.exe`.
 
-## Bibliotecas de Rust
+## Rust libraries
 
-| Biblioteca | Para qué | Licencia |
+| Library | Used for | License |
 |---|---|---|
-| [`windows`](https://github.com/microsoft/windows-rs) | Audio (WASAPI), ventana, dibujo (Direct3D, DirectWrite) y diálogos del sistema | MIT o Apache-2.0 |
-| [`winit`](https://github.com/rust-windowing/winit) | La ventana y sus eventos | Apache-2.0 |
-| [`hound`](https://github.com/ruuda/hound) | Leer y escribir los WAV | Apache-2.0 |
-| [`rustfft`](https://github.com/ejmahler/RustFFT) | La transformada con la que se quitan el ruido y el eco | MIT o Apache-2.0 |
-| [`ebur128`](https://github.com/sdroege/ebur128) | Sonoridad (LUFS) y pico verdadero, como la norma EBU R128 | MIT |
-| [`serde`](https://github.com/serde-rs/serde) y [`serde_json`](https://github.com/serde-rs/json) | Guardar el proyecto y los ajustes | MIT o Apache-2.0 |
+| [`windows`](https://github.com/microsoft/windows-rs) | Audio (WASAPI), window, drawing (Direct3D, DirectWrite) and system dialogs | MIT or Apache-2.0 |
+| [`winit`](https://github.com/rust-windowing/winit) | The window and its events | Apache-2.0 |
+| [`hound`](https://github.com/ruuda/hound) | Reading and writing WAV files | Apache-2.0 |
+| [`rustfft`](https://github.com/ejmahler/RustFFT) | The transform used to remove noise and echo | MIT or Apache-2.0 |
+| [`ebur128`](https://github.com/sdroege/ebur128) | Loudness (LUFS) and true peak, as in EBU R128 | MIT |
+| [`serde`](https://github.com/serde-rs/serde) and [`serde_json`](https://github.com/serde-rs/json) | Saving the project and the settings | MIT or Apache-2.0 |
 
-Cada una trae sus propias dependencias, todas de código abierto con licencia MIT, Apache-2.0 o BSD. La lista exacta, con sus versiones, está en `Cargo.lock`, y los textos de cada licencia, en el código fuente de cada biblioteca (<https://crates.io>).
+Each brings its own dependencies, all open source under MIT, Apache-2.0 or BSD. The exact list, with versions, is in `Cargo.lock`, and each license text is in that library's source (<https://crates.io>).
 
 ## Saira Condensed: SIL Open Font License 1.1
 
-La letra de la interfaz va dentro del programa (pesos Medium, SemiBold, Bold y ExtraBold). No se instala en el sistema. Llega con `fx-assets`, de [Fexarium Kit](https://github.com/israelazt/fexarium-kit), recortada a los caracteres que usa la familia.
+The interface typeface is inside the program (Medium, SemiBold, Bold and ExtraBold). It is not installed on the system. It comes with `fx-assets`, from [Fexarium Kit](https://github.com/israelazt/fexarium-kit), cut down to the characters the family uses.
 
 ```text
 Copyright 2016 The Saira Project Authors (omnibus.type@gmail.com), with reserved font name "Saira".
@@ -115,9 +115,9 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 ```
 
-## Lucide: licencia ISC
+## Lucide: ISC license
 
-Los iconos son de [Lucide](https://lucide.dev), recortados a los que usan la interfaz y Fexarium Kit, y metidos en una fuente. Para volver a cortarla, con el kit en la carpeta de al lado: `python ../fexarium-kit/tools/subset_fonts.py icons --out crates/dictifex-platform/assets/fonts/lucide.ttf --icons-from crates/dictifex-ui/src/icons.rs`.
+The icons are from [Lucide](https://lucide.dev), cut down to those the interface and Fexarium Kit use, and packed into a font. To cut it again, with the kit in the sibling folder: `python ../fexarium-kit/tools/subset_fonts.py icons --out crates/dictifex-platform/assets/fonts/lucide.ttf --icons-from crates/dictifex-ui/src/icons.rs`.
 
 ```text
 ISC License

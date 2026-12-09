@@ -1,39 +1,39 @@
-# Contribuir a Dictifex
+# Contributing to Dictifex
 
-Gracias por querer ayudar. Antes de abrir un cambio:
+Thanks for wanting to help. Before opening a change:
 
-1. `powershell -File tools/check.ps1` debe pasar (formato, clippy sin avisos, pruebas y
-   las pruebas de arquitectura).
-2. Un cambio por commit, y la aplicación funcionando después de cada uno. El mensaje dice
-   qué cambia, como lo leería una persona.
-3. Lee `ARCHITECTURE.md`: dónde va cada cosa. La lógica va en `dictifex-domain` (con
-   pruebas), lo que toca el sistema detrás de un puerto, y el binario solo conecta.
+1. `powershell -File tools/check.ps1` must pass (format, clippy with no warnings, tests and the
+   architecture tests).
+2. One change per commit, with the application working after each one. The message says what
+   changes, as a person would read it.
+3. Read `ARCHITECTURE.md`: where each thing goes. Logic goes in `dictifex-domain` (with tests),
+   whatever touches the system goes behind a port, and the binary only wires.
 
-## Reglas de diseño
+Documentation is written in English.
 
-- **KISS**: funciones de menos de 50 líneas, con retornos tempranos; sin generalidad que
-  nadie pidió.
-- **DRY**: un dato, una regla o un formato se escriben una vez. Un tipo que se construye
-  en más de tres sitios tiene `Default`.
-- **SOLID**: módulos con una sola razón de cambio, puertos pequeños, implementaciones que
-  cumplen todo el contrato, y dependencias (rutas, tiempo, registro) como parámetros.
-- Nada de `unwrap()` fuera de las pruebas; los errores dicen qué hacer.
-- `unsafe` solo en `dictifex-platform`, cada bloque con su línea `// SAFETY:`.
+## Design rules
 
-## Refactorizar
+- **KISS**: functions under 50 lines, with early returns; no generality nobody asked for.
+- **DRY**: a piece of data, a rule or a format is written once. A type built in more than three
+  places has `Default`.
+- **SOLID**: modules with one reason to change, small ports, implementations that honour the whole
+  contract, and dependencies (paths, time, registry) as parameters.
+- No `unwrap()` outside tests; errors say what to do.
+- `unsafe` only in `dictifex-platform`, each block with its `// SAFETY:` line.
 
-Un refactor no cambia el comportamiento: las pruebas que ya había pasan sin tocarlas, y si
-es de dibujo o de formato de salida se compara antes y después.
+## Refactoring
 
-## Lo que toca el sistema del usuario
+A refactor does not change behaviour: the existing tests pass untouched, and if it concerns drawing
+or an output format, compare before and after.
 
-Propone con evidencia, explica, muestra una vista previa, guarda una copia y permite
-deshacer. Las pruebas que escriben (registro, archivos) usan una rama o carpeta de prueba
-y la dejan vacía.
+## What touches the user's system
 
-## La interfaz
+Propose from evidence, explain, show a preview, keep a copy and allow undoing. Tests that write
+(registry, files) use a scratch branch or folder and leave it empty.
 
-Los componentes, los colores y las letras son de [Fexarium Kit](https://github.com/israelazt/fexarium-kit).
-Lo que falte en el kit se arregla en el kit, no aquí. Los colores y las medidas propias van
-solo en `crates/dictifex-ui/src/tokens.rs`. Los iconos son siempre de Lucide: se nombran en
-`icons.rs` y se vuelve a cortar la fuente con el guion del kit (la orden está en `THIRD_PARTY.md`).
+## The interface
+
+Components, colours and typefaces come from [Fexarium Kit](https://github.com/israelazt/fexarium-kit).
+What the kit lacks is fixed in the kit, not here. Own colours and measures go only in
+`crates/dictifex-ui/src/tokens.rs`. Icons are always Lucide: they are named in `icons.rs` and the
+font is cut again with the kit's script (the command is in `THIRD_PARTY.md`).
