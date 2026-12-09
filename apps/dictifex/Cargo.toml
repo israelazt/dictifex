@@ -3,6 +3,8 @@ name = "dictifex"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+# There are two programs; `cargo run -p dictifex` means the console one.
+default-run = "dictifex"
 
 [lints]
 workspace = true
